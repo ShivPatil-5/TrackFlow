@@ -170,7 +170,7 @@ html,body{transition:background-color .35s,color .35s}
 
 /* ---------- v6: sheets use the same compositor-only slide as the add-log screen ----------
    (before: a keyframe animation plus a per-block fade on tall content created many extra layers while sliding) */
-.sheet{transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
+.sheet{contain:layout paint;backface-visibility:hidden;transition:transform .38s cubic-bezier(.32,.72,0,1)}
 #overlay.open .sheet:not(.swap),#overlay.open .sheet:not(.swap)>*{animation:none}
 
 /* ---------- v7: sheet structure, scrim layer, date marks, liquid glass ---------- */
@@ -181,8 +181,8 @@ html,body{transition:background-color .35s,color .35s}
 .grabber::before{content:'';position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--muted);opacity:.5}
 /* The dimming scrim is its own layer that only fades (opacity runs on the GPU); animating a full-screen background colour was repainting every frame */
 #overlay,#overlay.open{background:none;transition:none}
-#overlay::before{content:'';position:absolute;inset:0;background:#000;opacity:0;transition:opacity .45s cubic-bezier(.32,.72,0,1);pointer-events:none}
-#overlay.open::before{opacity:calc(.5 * var(--dim,1))}
+#overlay::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;will-change:opacity;transition:opacity .32s cubic-bezier(.32,.72,0,1);pointer-events:none}
+#overlay.open::before{opacity:var(--dim,1)}
 #overlay.dragging::before{transition:none}
 
 /* Date marks in the log list */
@@ -194,7 +194,7 @@ html,body{transition:background-color .35s,color .35s}
   box-shadow:inset 0 1.5px 0 var(--rim-top),inset 0 -1.5px 0 var(--rim-bottom),inset 4px 5px 12px -6px rgba(150,200,255,.38),inset -4px -5px 12px -6px rgba(255,180,130,.3),inset 0 0 0 .5px rgba(255,255,255,.22),0 14px 34px var(--shadow)}
 [data-theme=light] .glass:not(.sheet){box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.42),inset 4px 5px 14px -6px rgba(110,160,255,.45),inset -4px -5px 14px -6px rgba(255,160,120,.4),inset 0 0 26px rgba(255,255,255,.5),0 16px 38px rgba(70,90,140,.22)}
 /* Real refraction on the floating bars: the displacement filter bends the content scrolling behind them */
-#tabBar,#monthSwitch,#menuButton,#fab{backdrop-filter:url(#liquidGlass) blur(1.5px) saturate(170%) brightness(1.1);-webkit-backdrop-filter:url(#liquidGlass) blur(1.5px) saturate(170%) brightness(1.1)}
+body:has(#overlay.open) #tabBar,body:has(#overlay.open) #monthSwitch,body:has(#overlay.open) #menuButton,body:has(#overlay.open) #fab{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 
 /* ---------- v8: edit title, tappable rows, dot grid (gives the glass something to bend) ---------- */
 .composerTitle{align-self:center;font-weight:600;letter-spacing:.4px}
