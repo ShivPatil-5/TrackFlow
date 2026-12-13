@@ -3,11 +3,31 @@
    Sections: 1 Icons · 2 State · 3 Helpers · 4 Pages · 5 Sheets · 6 Startup
    ===================================================================== */
 
+/* ---------- 0. LIQUID GLASS FILTER ----------
+   Light bends where glass curves. This builds an SVG filter whose "displacement map" is neutral in the middle of an element and
+   pushes pixels near its edges, so whatever is behind the floating bars is visibly refracted there (used via backdrop-filter in the CSS). */
+function installLiquidGlassFilter() {
+  const gradient = (id, x2, y2, channel) => `<linearGradient id='${id}' x1='0' y1='0' x2='${x2}' y2='${y2}'>` +
+    [[0, 255], [.16, 128], [.84, 128], [1, 0]].map(([offset, v]) => `<stop offset='${offset}' stop-color='rgb(${channel === 'r' ? v + ',0,0' : '0,' + v + ',0'})'/>`).join('') + '</linearGradient>';
+  const map = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs>${gradient('h', 1, 0, 'r')}${gradient('v', 0, 1, 'g')}</defs>` +
+    `<rect width='100' height='100' fill='url(#h)'/><rect width='100' height='100' fill='url(#v)' style='mix-blend-mode:screen'/></svg>`;   // red = sideways push, green = up/down push
+  // Filter chain: edge-lens map + soft turbulence noise -> combined displacement map -> pushes the pixels behind the element
+  const holder = document.createElement('div');
+  holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
+    `<feImage href="data:image/svg+xml,${encodeURIComponent(map)}" preserveAspectRatio="none" result="edgeMap"/>` +                                   // 1. lens-shaped map (strong at the edges)
+    `<feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="noise"/>` +                                           // 2. organic ripple noise
+    `<feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" result="noiseOpaque"/>` +                              //    (force full opacity so it can be used as a map)
+    `<feGaussianBlur in="noiseOpaque" stdDeviation="2" result="noiseSoft"/>` +                                                                           //    (smooth it so the bending is liquid, not grainy)
+    `<feComposite in="edgeMap" in2="noiseSoft" operator="arithmetic" k1="0" k2="0.62" k3="0.38" k4="0" result="combinedMap"/>` +                         // 3. mix the two maps (middle grey = no movement is preserved)
+    `<feDisplacementMap in="SourceGraphic" in2="combinedMap" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;                    // 4. move the backdrop pixels by up to ±12px
+  document.body.appendChild(holder.firstChild);
+}
+
 /* ---------- 1. ICONS (24x24 stroke paths) ---------- */
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   wallet:'M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h2', chart:'M5 20V10M12 20V4M19 20v-7',
-  plus:'M12 5v14M5 12h14',
+  plus:'M12 5v14M5 12h14', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   coffee:'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3', game:'M6 9h12a3 3 0 0 1 3 3v3a2 2 0 0 1-3.5 1.3L16 15H8l-1.5 1.3A2 2 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v2M7 12h2M16 11.5h.01M18 12.5h.01',
   music:'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', shirt:'M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z',
   wifi:'M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5h.01', fuel:'M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5',
@@ -94,7 +114,19 @@ function zeroCounters(root) {
 const showCounters = (page, tabIndex) => activeTab === tabIndex ? animateCounters(page) : zeroCounters(page);
 /** Web Animations helper: resolves when done (or at once on engines without support). */
 const playAnimation = (el, frames, options) => el.animate ? el.animate(frames, options).finished.catch(() => {}) : Promise.resolve();
-const logsInViewedMonth = () => state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date));
+/** Logs of the viewed month: newest day first, and inside a day the most recently added log on top. */
+const logsInViewedMonth = () => {
+  const creationOrder = new Map(state.logs.map((l, i) => [l.id, i]));
+  return state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date) || creationOrder.get(b.id) - creationOrder.get(a.id));
+};
+/** The labelled line that starts each day's group of logs, e.g. "Today · Sun, 13 Dec". */
+function dateMarkHtml(date) {
+  const today = toLocalIso(new Date()).slice(0, 10), yesterday = toLocalIso(new Date(Date.now() - 864e5)).slice(0, 10);
+  const text = new Date(date + 'T00:00').toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
+  return `<div class="dateMark"><span>${date === today ? 'Today · ' : date === yesterday ? 'Yesterday · ' : ''}${text}</span></div>`;
+}
+const escapeHtml = text => String(text || '').replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
+const formatTime = time => new Date('2000-01-01T' + time).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
 const sumLogs = (logs, type) => logs.filter(l => l.type === type).reduce((s, l) => s + l.amount, 0);
 const findCategory = id => state.categories.find(c => c.id === id) || { name:'Other', icon:'bag' };
 const monthTitle = () => new Date(viewedMonth + '-01T00:00').toLocaleDateString(undefined, { month:'long', year:'numeric' });
@@ -109,9 +141,9 @@ function renderRecords() {
       <div class="muted flowRow">Income <b class="num income" data-count="${income}"></b></div>
       <div class="muted flowRow">Expense <b class="num expense" data-count="${expense}"></b></div>
     </div>
-    ${logs.length ? logs.map(l => { const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return `
-      <div class="glass row"><div class="icon">${icon(c.icon)}</div>
-        <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name} · ${l.date}</div></div>
+    ${logs.length ? logs.map((l, i) => { const mark = i === 0 || logs[i - 1].date !== l.date ? dateMarkHtml(l.date) : ''; const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return mark + `
+      <div class="glass row tappable" data-log="${l.id}"><div class="icon">${icon(c.icon)}</div>
+        <div class="grow"><div>${escapeHtml(l.note) || c.name}</div><div class="muted small">${c.name}${l.time ? ' · ' + formatTime(l.time) : ''}</div></div>
         <div class="num ${l.type}">${l.type === 'income' ? '+' : l.type === 'expense' ? '−' : ''}${formatMoney(l.amount)}</div>
         <button data-delete-log="${l.id}" class="muted" aria-label="Delete log">${icon('close', 18)}</button></div>`; }).join('')
       : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}`;
@@ -119,6 +151,8 @@ function renderRecords() {
     const log = state.logs.find(l => l.id === b.dataset.deleteLog); if (log) applyLogToAccounts(log, -1);   // undo its effect on balances
     state.logs = state.logs.filter(l => l !== log); save();
     playAnimation(b.closest('.row'), [{ opacity:1, transform:'none' }, { opacity:0, transform:'translateX(48px)' }], { duration:220, easing:'ease-in', fill:'forwards' }).then(renderAll); });
+  // Tapping a log asks whether to edit it (the delete × keeps its own action)
+  $('pageRecords').querySelectorAll('[data-log]').forEach(row => row.onclick = e => { if (!e.target.closest('[data-delete-log]')) openEditPrompt(row.dataset.log); });
   showCounters($('pageRecords'), 0);
 }
 
@@ -177,27 +211,27 @@ function openSheet(html, onMount) {
   const overlay = $('overlay'), previous = overlay.firstChild, isSwap = overlay.classList.contains('open') && previous;   // swap = replace a sheet that is already showing
   const title = (html.match(/<h3[^>]*>(.*?)<\/h3>/) || [])[1] || '';
   const silent = isSwap && previous.dataset.title === title;          // same sheet redrawn (e.g. after removing a category): no animation at all
-  const keepScroll = isSwap ? previous.scrollTop : 0;
-  overlay.innerHTML = `<div class="glass sheet ${isSwap ? 'swap' : ''} ${silent ? 'silent' : ''}" data-title="${title}"><div class="grabber"></div>${html}</div>`;
+  const keepScroll = isSwap ? previous.querySelector('.sheetBody').scrollTop : 0;
+  // The sheet itself never scrolls (so it slides as one light layer); only .sheetBody scrolls inside it
+  overlay.innerHTML = `<div class="glass sheet ${isSwap ? 'swap' : ''} ${silent ? 'silent' : ''}" data-title="${title}"><div class="grabber"></div><div class="sheetBody">${html}</div></div>`;
   const sheet = overlay.firstChild;
-  [...sheet.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance of each block
-  sheet.scrollTop = keepScroll; enableSwipeToClose(sheet);
+  sheet.querySelector('.sheetBody').scrollTop = keepScroll; enableSwipeToClose(sheet);
   onMount && onMount(sheet);
   requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('open')));   // let the content paint off-screen, then slide in
 }
-/** Drag a sheet down (when scrolled to its top) to dismiss it. It follows the finger, dims the backdrop, and closes on distance or a quick flick. */
+/** Drag a sheet down (from its handle, or when its content is at the top) to dismiss it. It follows the finger, fades the scrim, and closes on distance or a quick flick. */
 function enableSwipeToClose(sheet) {
-  const overlay = $('overlay'); let startY = null, lastY = 0, lastTime = 0, velocity = 0, offset = 0;
+  const overlay = $('overlay'), body = sheet.querySelector('.sheetBody'); let startY = null, lastY = 0, lastTime = 0, velocity = 0, offset = 0;
   sheet.addEventListener('touchstart', e => {
-    startY = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; offset = 0; velocity = 0; lastY = e.touches[0].clientY; lastTime = e.timeStamp; }, { passive:true });
+    startY = (body.scrollTop <= 0 || e.target.closest('.grabber')) ? e.touches[0].clientY : null; offset = 0; velocity = 0; lastY = e.touches[0].clientY; lastTime = e.timeStamp; }, { passive:true });
   sheet.addEventListener('touchmove', e => {
     if (startY === null) return;
     const y = e.touches[0].clientY; offset = Math.max(0, y - startY); velocity = (y - lastY) / Math.max(1, e.timeStamp - lastTime); lastY = y; lastTime = e.timeStamp;
-    if (offset > 0) { sheet.style.transition = 'none'; overlay.style.transition = 'none'; sheet.style.transform = `translateY(${offset}px)`; overlay.style.setProperty('--dim', Math.max(0, 1 - offset / 500)); }
+    if (offset > 0) { overlay.classList.add('dragging'); sheet.style.transition = 'none'; sheet.style.transform = `translate3d(0,${offset}px,0)`; overlay.style.setProperty('--dim', Math.max(0, 1 - offset / 500)); }
   }, { passive:true });
   sheet.addEventListener('touchend', () => {
     if (startY === null) return; startY = null;
-    sheet.style.transition = ''; overlay.style.transition = ''; sheet.style.transform = ''; overlay.style.removeProperty('--dim');   // hand control back to CSS so release animates smoothly
+    overlay.classList.remove('dragging'); sheet.style.transition = ''; sheet.style.transform = ''; overlay.style.removeProperty('--dim');   // hand control back to CSS so release animates smoothly
     if (offset > 120 || velocity > 0.6) closeSheet();
   });
 }
@@ -227,15 +261,20 @@ function applyLogToAccounts(log, sign) {
   if (log.type === 'transfer') { if (from) from.balance -= sign * log.amount; if (to) to.balance += sign * log.amount; }
 }
 
-function openComposer() {
+function openComposer(existingLog) {   // pass a log to edit it; leave empty to add a new one
   const now = new Date(), localIso = new Date(now - now.getTimezoneOffset() * 60000).toISOString();
   const draft = {                                            // everything the user is typing, before Save
     type:'expense', accountId:(state.accounts[0] || {}).id, toAccountId:(state.accounts[1] || {}).id, categoryId:null, expression:'',
     date: localIso.slice(0, 10).startsWith(viewedMonth) ? localIso.slice(0, 10) : viewedMonth + '-01', time: localIso.slice(11, 16)
   };
+  if (existingLog) {                                         // editing: start from the saved values
+    Object.assign(draft, { type:existingLog.type, accountId:existingLog.accountId, toAccountId:existingLog.toAccountId || draft.toAccountId, categoryId:existingLog.categoryId,
+      expression:String(existingLog.amount), date:existingLog.date, time:existingLog.time || draft.time });
+    draft.renderedLength = draft.expression.length;           // show the amount at once instead of rolling it in
+  }
   const composer = $('composer'), accountName = id => (state.accounts.find(a => a.id === id) || { name:'Account' }).name;
   composer.innerHTML = `
-    <div class="composerTop"><button id="cancelLog" class="muted">${icon('close', 20)}Cancel</button><button id="saveLog">${icon('check', 20)}Save</button></div>
+    <div class="composerTop"><button id="cancelLog" class="muted">${icon('close', 20)}Cancel</button><span class="composerTitle muted">${existingLog ? 'Edit log' : ''}</span><button id="saveLog">${icon('check', 20)}Save</button></div>
     <div class="seg tabs" id="typeSeg"><i class="segPill"></i><button data-value="income">Income</button><button data-value="expense">Expense</button><button data-value="transfer">Transfer</button></div>
     <div class="pickRow"><div><div class="muted small" id="leftLabel"></div><button id="leftPick" class="glass pick"></button></div>
       <div><div class="muted small" id="rightLabel"></div><button id="rightPick" class="glass pick"></button></div></div>
@@ -282,12 +321,15 @@ function openComposer() {
     const amount = evaluateExpression(draft.expression), isTransfer = draft.type === 'transfer';
     if (!(amount > 0)) { $('expressionText').classList.add('error'); return setTimeout(() => $('expressionText').classList.remove('error'), 600); }
     if (isTransfer ? draft.accountId === draft.toAccountId : !draft.categoryId) return $('rightPick').click();   // ask for what is missing
-    const log = { id:newId(), type:draft.type, amount:Math.round(amount * 100) / 100, accountId:draft.accountId,
+    const log = { id:existingLog ? existingLog.id : newId(), type:draft.type, amount:Math.round(amount * 100) / 100, accountId:draft.accountId,
       toAccountId:isTransfer ? draft.toAccountId : null, categoryId:isTransfer ? null : draft.categoryId,
       note:$('noteInput').value.trim(), date:draft.date, time:draft.time };
-    applyLogToAccounts(log, 1); state.logs.push(log); viewedMonth = log.date.slice(0, 7);
+    if (existingLog) { applyLogToAccounts(existingLog, -1); state.logs[state.logs.indexOf(existingLog)] = log; }   // undo the old effect, then replace in the same place
+    else state.logs.push(log);
+    applyLogToAccounts(log, 1); viewedMonth = log.date.slice(0, 7);
     save(); composer.classList.remove('open'); setTimeout(renderAll, 360);   // redraw after the screen has slid away, so the count-up is seen
   };
+  if (existingLog) $('noteInput').value = existingLog.note || '';
   refresh(); [...composer.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance
   requestAnimationFrame(() => requestAnimationFrame(() => composer.classList.add('open')));
 }
@@ -336,6 +378,17 @@ function pickTime(currentTime, onPick) {
   });
 }
 
+/** Small sheet shown when a log is tapped: asks whether to edit it. */
+function openEditPrompt(logId) {
+  const log = state.logs.find(l => l.id === logId); if (!log) return;
+  const name = log.type === 'transfer' ? 'Transfer' : escapeHtml(log.note) || findCategory(log.categoryId).name;
+  openSheet(`<h3 style="text-align:center">Edit this log?</h3><div class="muted" style="text-align:center;margin-bottom:16px">${name} · ${formatMoney(log.amount)}</div>
+    <button id="editLogButton" class="primary" style="display:flex;align-items:center;justify-content:center;gap:8px">${icon('edit', 18)}Edit</button>
+    <button id="cancelEdit" class="chip big" style="margin:10px auto 0">Cancel</button>`, () => {
+    $('cancelEdit').onclick = closeSheet;
+    $('editLogButton').onclick = () => { closeSheet(); setTimeout(() => openComposer(log), 300); };   // let the sheet finish leaving, then open the composer filled in
+  });
+}
 /** Bottom sheet listing the accounts with their balances. */
 function pickAccount(onPick) {
   openSheet(`<h3 style="text-align:center">Select an account</h3>${state.accounts.map(a => `
@@ -430,7 +483,7 @@ function updateFab(index) {
   const fab = $('fab'); fab.classList.toggle('hidden', index === 2);
   const mode = index === 0 ? 'log' : index === 1 ? 'account' : fab.dataset.mode;
   if (mode === fab.dataset.mode) return;
-  fab.dataset.mode = mode; fab.innerHTML = icon('plus', 20) + (mode === 'log' ? 'Add log' : 'Add account'); fab.onclick = mode === 'log' ? openComposer : openAddAccountSheet;
+  fab.dataset.mode = mode; fab.innerHTML = icon('plus', 20) + (mode === 'log' ? 'Add log' : 'Add account'); fab.onclick = mode === 'log' ? () => openComposer() : openAddAccountSheet;
   fab.classList.remove('flip'); void fab.offsetWidth; fab.classList.add('flip');
 }
 // While swiping: slide the tab indicator and drift the glows (direct transforms, one update per frame; nothing else is touched)
@@ -467,4 +520,4 @@ const shiftMonth = delta => {
 $('prevMonth').onclick = () => shiftMonth(-1); $('nextMonth').onclick = () => shiftMonth(1);
 $('menuButton').onclick = openMenuSheet;
 
-renderAll(); setActiveTab(0);
+installLiquidGlassFilter(); renderAll(); setActiveTab(0);
