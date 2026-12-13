@@ -90,3 +90,73 @@ header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-conten
 .dateRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dateRow .field{margin:0;border-radius:24px;text-align:center}
 .dot{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;flex:none}.dot.big{width:64px;height:64px}
 .catGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center;font-size:13px}.catGrid button{display:flex;flex-direction:column;align-items:center;gap:6px}
+
+/* ---------- v3: motion for sheets, composer and pickers ---------- */
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes fade{from{opacity:0}}
+html,body{transition:background-color .35s,color .35s}
+.sheet{transition:transform .4s cubic-bezier(.32,.72,0,1),background-color .35s;will-change:transform}
+#composer{transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
+#overlay{transition:opacity .35s}
+#overlay.open .sheet:not(.swap){animation:sheetUp .55s cubic-bezier(.32,.72,0,1)}
+#overlay.open .sheet.swap{animation:fade .25s}
+#overlay.open .sheet:not(.swap)>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 35ms + 120ms)}
+#composer.open>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 35ms + 150ms)}
+.grabber{width:40px;height:5px;border-radius:3px;background:var(--muted);opacity:.5;margin:-8px auto 14px}
+.chip.big{padding:12px 16px;font-size:15px;border-radius:22px}
+.chips{justify-content:flex-start}
+
+/* Calendar */
+.calHead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px}
+.calHead button{width:44px;height:44px;border-radius:22px;background:var(--chip);font-size:22px}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;animation:fade .3s}
+.day{height:42px;border-radius:21px;transition:transform .12s,background .2s}.day:active{transform:scale(.88)}
+.day.on{background:var(--accent);color:var(--bg);font-weight:600}
+
+/* Time wheels */
+.wheels{position:relative;display:flex;margin:10px 0 16px;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
+.wheelBar{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:22px;background:var(--chip);box-shadow:inset 0 1px 0 var(--rim-top),inset 0 -1px 0 var(--rim-bottom);pointer-events:none}
+.wheel{position:relative;flex:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;text-align:center;scrollbar-width:none;overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:44px;line-height:44px;scroll-snap-align:center;font-size:20px;color:var(--muted);transition:color .15s,font-size .15s}
+.wheel div.near{color:var(--text);font-weight:600;font-size:24px}
+
+/* ---------- v4: performance — no live blur inside sheets / composer (blur on moving layers is what made them stutter) ---------- */
+.sheet,.sheet .glass,#composer .glass{backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet{background:var(--aurora),var(--sheet-bg);overscroll-behavior:contain;box-shadow:inset 0 1.5px 0 var(--rim-top),0 -12px 40px var(--shadow)}
+#composer{background:var(--aurora),var(--bg)}
+#overlay{opacity:1;background:rgba(0,0,0,0);transition:background .35s}
+#overlay.open{background:rgba(0,0,0,calc(.5 * var(--dim,1)))}
+.row{content-visibility:auto;contain-intrinsic-size:auto 68px}
+.page{overscroll-behavior-y:contain}
+#overlay.open .sheet.swap{animation:fade .22s}
+#overlay.open .sheet.swap>*,#overlay.open .sheet.silent,#overlay.open .sheet.silent>*{animation:none}
+
+/* ---------- v4: theme tokens (aurora backgrounds give the glass something to bend) ---------- */
+:root{--sheet-bg:#0b0c10;--border:rgba(255,255,255,.14);--glow-a:rgba(203,213,225,.17);--glow-b:rgba(148,163,184,.14);--glow-c:rgba(203,213,225,.06);
+  --aurora:radial-gradient(420px 420px at 0% 0%,rgba(203,213,225,.12),transparent),radial-gradient(420px 420px at 100% 55%,rgba(148,163,184,.10),transparent)}
+[data-theme=light]{--bg:#EDF0F8;--sheet-bg:rgba(243,246,253,.96);--border:rgba(255,255,255,.9);--chip:rgba(255,255,255,.55);--muted:rgba(16,20,31,.6);
+  --rim-top:rgba(255,255,255,.98);--rim-bottom:rgba(96,116,160,.40);--shadow:rgba(70,90,140,.24);
+  --glass-fill:linear-gradient(155deg,rgba(255,255,255,.66),rgba(255,255,255,.14) 42%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.42));
+  --glow-a:rgba(110,150,255,.62);--glow-b:rgba(255,140,200,.52);--glow-c:rgba(255,200,140,.58);
+  --aurora:radial-gradient(460px 460px at 0% 0%,rgba(125,160,255,.5),transparent),radial-gradient(420px 420px at 100% 45%,rgba(255,150,205,.42),transparent),radial-gradient(380px 380px at 15% 100%,rgba(255,205,150,.48),transparent)}
+.glow-a{background:radial-gradient(closest-side,var(--glow-a),transparent)}.glow-b{background:radial-gradient(closest-side,var(--glow-b),transparent)}
+.glow-c{background:radial-gradient(closest-side,var(--glow-c),transparent);left:8%;bottom:-240px}
+.glass,.key{border-color:var(--border)}
+/* Light-mode glass: translucent white body, bright top rim, cool bottom rim, soft inner glow, tinted shadow */
+[data-theme=light] .glass{box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.42),inset 0 0 26px rgba(255,255,255,.5),0 16px 38px rgba(70,90,140,.22);
+  backdrop-filter:blur(14px) saturate(200%);-webkit-backdrop-filter:blur(14px) saturate(200%)}
+[data-theme=light] .page .glass,[data-theme=light] .sheet,[data-theme=light] .sheet .glass,[data-theme=light] #composer .glass{backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-theme=light] .key{box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.35),0 6px 14px rgba(70,90,140,.14)}
+[data-theme=light] .field{border-color:rgba(255,255,255,.9)}
+
+/* ---------- v4: composer details ---------- */
+.flowRow{margin-top:3px}
+.tabs{position:relative}.tabs button{position:relative;z-index:1}.tabs button.on{background:none;color:var(--bg)}
+.segPill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 3);border-radius:24px;background:var(--accent);
+  transform:translateX(calc(var(--idx,1) * 100%));transition:transform .45s cubic-bezier(.32,.72,0,1);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.display span i{font-style:normal;display:inline-block}
+.display span i.pop{animation:digitIn .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes digitIn{from{opacity:0;transform:translateY(55%) scale(.9)}}
+.seg button,.chip{transition:background .25s,color .25s,transform .15s}

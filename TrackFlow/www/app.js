@@ -7,7 +7,17 @@
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   wallet:'M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h2', chart:'M5 20V10M12 20V4M19 20v-7',
-  plus:'M12 5v14M5 12h14', check:'M5 12l5 5 9-10', swap:'M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4', tag:'M3 12V4h8l10 10-8 8z', backspace:'M9 5h11v14H9L3 12zM12 9l6 6M18 9l-6 6', close:'M6 6l12 12M18 6L6 18',
+  plus:'M12 5v14M5 12h14',
+  coffee:'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3', game:'M6 9h12a3 3 0 0 1 3 3v3a2 2 0 0 1-3.5 1.3L16 15H8l-1.5 1.3A2 2 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v2M7 12h2M16 11.5h.01M18 12.5h.01',
+  music:'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', shirt:'M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z',
+  wifi:'M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5h.01', fuel:'M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5',
+  pill:'M10.5 20.5l-7-7a4.9 4.9 0 0 1 7-7l7 7a4.9 4.9 0 0 1-7 7zM8.5 8.5l7 7', dumbbell:'M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12',
+  cap:'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5', wrench:'M15 6a4 4 0 0 0-5 5L3 18l3 3 7-7a4 4 0 0 0 5-5l-3 3-2-2z',
+  film:'M4 5h16v14H4zM4 9h16M4 15h16M8 5v14M16 5v14', cart:'M3 4h3l2 11h10l2-8H7M10 20h.01M17 20h.01', laptop:'M5 6h14v9H5zM2 19h20',
+  star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  bike:'M6 18a3 3 0 1 0 0-.01M18 18a3 3 0 1 0 0-.01M6 18l4-8h6l2 8M10 10l-1.5-3H6', plant:'M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2.5-5-6-5 0 3 2.5 5 6 5z',
+  drink:'M4 5h16l-8 9zM12 14v6M8 20h8', receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', tv:'M4 7h16v11H4zM9 3l3 4 3-4',
+  bus:'M5 5h14v12H5zM5 11h14M8 20v-3M16 20v-3M8 14h.01M16 14h.01', calendar:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2', check:'M5 12l5 5 9-10', swap:'M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4', tag:'M3 12V4h8l10 10-8 8z', backspace:'M9 5h11v14H9L3 12zM12 9l6 6M18 9l-6 6', close:'M6 6l12 12M18 6L6 18',
   food:'M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8M17 3c-2 2-2 7 0 9v9', car:'M5 16h14M6 16l1.5-5h9L18 16M7 19v-3M17 19v-3',
   home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', bag:'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0', bolt:'M13 3L5 14h6l-1 7 8-11h-6z',
   job:'M4 8h16v11H4zM9 8V6h6v2M4 13h16', gift:'M4 11h16v9H4zM3 8h18v3H3zM12 8v12', phone:'M8 3h8v18H8zM11 18h2',
@@ -18,7 +28,8 @@ const ICON_PATHS = {
 };
 const icon = (name, size = 22) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[name] || ICON_PATHS.bag}"/></svg>`;
-const PICKABLE_ICONS = ['food','car','home','bag','bolt','job','gift','health','fun','book','plane','paw'];
+const PICKABLE_ICONS = ['food','coffee','drink','cart','bag','shirt','home','bolt','wifi','receipt','car','bus','bike','fuel','plane','health','pill','dumbbell',
+  'fun','game','music','film','tv','camera','book','cap','laptop','wrench','plant','paw','gift','star','job','pig'];
 
 /* ---------- 2. STATE (saved to the phone with localStorage) ---------- */
 const STORAGE_KEY = 'trackflow.v1';
@@ -82,10 +93,11 @@ function renderRecords() {
     <div class="glass hero">
       <div class="muted">Remaining this month</div>
       <div class="bigNumber" data-count="${income - expense}"></div>
-      <div class="muted">Income <b class="num income" data-count="${income}"></b> &nbsp;·&nbsp; Expense <b class="num expense" data-count="${expense}"></b></div>
+      <div class="muted flowRow">Income <b class="num income" data-count="${income}"></b></div>
+      <div class="muted flowRow">Expense <b class="num expense" data-count="${expense}"></b></div>
     </div>
     ${logs.length ? logs.map(l => { const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return `
-      <div class="glass row"><div class="icon" style="${c.color ? 'background:' + c.color + ';color:#fff;border-radius:50%' : ''}">${icon(c.icon)}</div>
+      <div class="glass row"><div class="icon">${icon(c.icon)}</div>
         <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name} · ${l.date}</div></div>
         <div class="num ${l.type}">${l.type === 'income' ? '+' : l.type === 'expense' ? '−' : ''}${formatMoney(l.amount)}</div>
         <button data-delete-log="${l.id}" class="muted" aria-label="Delete log">${icon('close', 18)}</button></div>`; }).join('')
@@ -147,8 +159,31 @@ function renderAll() {
 
 /* ---------- 5. BOTTOM SHEETS (add log, adjust account, menu) ---------- */
 function openSheet(html, onMount) {
-  $('overlay').innerHTML = `<div class="glass sheet">${html}</div>`; $('overlay').classList.add('open');
-  onMount && onMount($('overlay').firstChild);
+  const overlay = $('overlay'), previous = overlay.firstChild, isSwap = overlay.classList.contains('open') && previous;   // swap = replace a sheet that is already showing
+  const title = (html.match(/<h3[^>]*>(.*?)<\/h3>/) || [])[1] || '';
+  const silent = isSwap && previous.dataset.title === title;          // same sheet redrawn (e.g. after removing a category): no animation at all
+  const keepScroll = isSwap ? previous.scrollTop : 0;
+  overlay.innerHTML = `<div class="glass sheet ${isSwap ? 'swap' : ''} ${silent ? 'silent' : ''}" data-title="${title}"><div class="grabber"></div>${html}</div>`;
+  const sheet = overlay.firstChild;
+  [...sheet.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance of each block
+  sheet.scrollTop = keepScroll; enableSwipeToClose(sheet);
+  overlay.classList.add('open'); onMount && onMount(sheet);
+}
+/** Drag a sheet down (when scrolled to its top) to dismiss it. It follows the finger, dims the backdrop, and closes on distance or a quick flick. */
+function enableSwipeToClose(sheet) {
+  const overlay = $('overlay'); let startY = null, lastY = 0, lastTime = 0, velocity = 0, offset = 0;
+  sheet.addEventListener('touchstart', e => {
+    startY = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; offset = 0; velocity = 0; lastY = e.touches[0].clientY; lastTime = e.timeStamp; }, { passive:true });
+  sheet.addEventListener('touchmove', e => {
+    if (startY === null) return;
+    const y = e.touches[0].clientY; offset = Math.max(0, y - startY); velocity = (y - lastY) / Math.max(1, e.timeStamp - lastTime); lastY = y; lastTime = e.timeStamp;
+    if (offset > 0) { sheet.style.transition = 'none'; overlay.style.transition = 'none'; sheet.style.transform = `translateY(${offset}px)`; overlay.style.setProperty('--dim', Math.max(0, 1 - offset / 500)); }
+  }, { passive:true });
+  sheet.addEventListener('touchend', () => {
+    if (startY === null) return; startY = null;
+    sheet.style.transition = ''; overlay.style.transition = ''; sheet.style.transform = ''; overlay.style.removeProperty('--dim');   // hand control back to CSS so release animates smoothly
+    if (offset > 120 || velocity > 0.6) closeSheet();
+  });
 }
 const closeSheet = () => $('overlay').classList.remove('open');
 $('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeSheet(); });
@@ -185,29 +220,34 @@ function openComposer() {
   const composer = $('composer'), accountName = id => (state.accounts.find(a => a.id === id) || { name:'Account' }).name;
   composer.innerHTML = `
     <div class="composerTop"><button id="cancelLog" class="muted">${icon('close', 20)}Cancel</button><button id="saveLog">${icon('check', 20)}Save</button></div>
-    <div class="seg tabs" id="typeSeg"><button data-value="income">Income</button><button data-value="expense">Expense</button><button data-value="transfer">Transfer</button></div>
+    <div class="seg tabs" id="typeSeg"><i class="segPill"></i><button data-value="income">Income</button><button data-value="expense">Expense</button><button data-value="transfer">Transfer</button></div>
     <div class="pickRow"><div><div class="muted small" id="leftLabel"></div><button id="leftPick" class="glass pick"></button></div>
       <div><div class="muted small" id="rightLabel"></div><button id="rightPick" class="glass pick"></button></div></div>
     <textarea id="noteInput" class="glass notes" placeholder="Add notes"></textarea>
     <div class="glass display"><span id="expressionText"></span><button id="backspace" aria-label="Backspace">${icon('backspace', 26)}</button></div>
     <div class="keypad">${KEYPAD.map(k => `<button class="key ${OPERATORS.includes(k) || k === '=' ? 'op' : ''}" data-key="${k}">${k}</button>`).join('')}</div>
-    <div class="dateRow"><input id="dateInput" type="date" class="field" value="${draft.date}"><input id="timeInput" type="time" class="field" value="${draft.time}"></div>`;
+    <div class="dateRow"><button id="datePick" class="glass pick"></button><button id="timePick" class="glass pick"></button></div>`;
 
   /** Redraws the parts of the composer that depend on the draft. */
   const refresh = () => {
     const isTransfer = draft.type === 'transfer', category = state.categories.find(c => c.id === draft.categoryId);
     composer.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.value === draft.type));
+    $('typeSeg').style.setProperty('--idx', ['income', 'expense', 'transfer'].indexOf(draft.type));   // slides the highlight pill
     $('leftLabel').textContent = isTransfer ? 'From' : 'Account'; $('rightLabel').textContent = isTransfer ? 'To' : 'Category';
     $('leftPick').innerHTML = icon('wallet', 20) + accountName(draft.accountId);
     $('rightPick').innerHTML = isTransfer ? icon('wallet', 20) + accountName(draft.toAccountId)
-      : category ? `<span class="dot" style="background:${category.color}">${icon(category.icon, 16)}</span>${category.name}` : icon('tag', 20) + 'Category';
-    $('expressionText').textContent = draft.expression || '0';
+      : category ? icon(category.icon, 20) + category.name : icon('tag', 20) + 'Category';
+    // Each newly typed character rolls up into place; characters already shown stay still
+    $('expressionText').innerHTML = [...(draft.expression || '0')].map((ch, i) => `<i class="${draft.expression && i >= (draft.renderedLength || 0) ? 'pop' : ''}">${ch}</i>`).join('');
+    draft.renderedLength = draft.expression.length;
+    $('datePick').innerHTML = icon('calendar', 20) + new Date(draft.date + 'T00:00').toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
+    $('timePick').innerHTML = icon('clock', 20) + new Date('2000-01-01T' + draft.time).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
   };
   bindChoice($('typeSeg'), 'button', type => {
     draft.type = type; const c = state.categories.find(x => x.id === draft.categoryId); if (!c || c.type !== type) draft.categoryId = null; refresh(); });
   $('leftPick').onclick = () => pickAccount(id => { draft.accountId = id; refresh(); });
   $('rightPick').onclick = () => draft.type === 'transfer' ? pickAccount(id => { draft.toAccountId = id; refresh(); })
-                                                           : pickCategory(draft.type, id => { draft.categoryId = id; refresh(); });
+                                                           : pickCategory(draft.type, id => { draft.categoryId = id; refresh(); }, draft.categoryId);
   composer.querySelectorAll('[data-key]').forEach(btn => btn.onclick = () => {
     const key = btn.dataset.key;
     if (key === '=') { const result = evaluateExpression(draft.expression); if (!isNaN(result)) draft.expression = String(Math.round(result * 100) / 100); }
@@ -218,6 +258,8 @@ function openComposer() {
     } else draft.expression += key;
     refresh();
   });
+  $('datePick').onclick = () => pickDate(draft.date, d => { draft.date = d; refresh(); });
+  $('timePick').onclick = () => pickTime(draft.time, t => { draft.time = t; refresh(); });
   $('backspace').onclick = () => { draft.expression = draft.expression.slice(0, -1); refresh(); };
   $('cancelLog').onclick = () => composer.classList.remove('open');
   $('saveLog').onclick = () => {
@@ -226,11 +268,56 @@ function openComposer() {
     if (isTransfer ? draft.accountId === draft.toAccountId : !draft.categoryId) return $('rightPick').click();   // ask for what is missing
     const log = { id:newId(), type:draft.type, amount:Math.round(amount * 100) / 100, accountId:draft.accountId,
       toAccountId:isTransfer ? draft.toAccountId : null, categoryId:isTransfer ? null : draft.categoryId,
-      note:$('noteInput').value.trim(), date:$('dateInput').value || draft.date, time:$('timeInput').value };
+      note:$('noteInput').value.trim(), date:draft.date, time:draft.time };
     applyLogToAccounts(log, 1); state.logs.push(log); viewedMonth = log.date.slice(0, 7);
     save(); composer.classList.remove('open'); renderAll();
   };
-  refresh(); void composer.offsetWidth; composer.classList.add('open');
+  refresh(); [...composer.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance
+  void composer.offsetWidth; composer.classList.add('open');
+}
+
+/* ----- Custom date & time pickers (glass calendar + scroll wheels) ----- */
+const toLocalIso = date => new Date(date - date.getTimezoneOffset() * 60000).toISOString();
+
+/** Month calendar in a bottom sheet. Calls onPick('YYYY-MM-DD') and closes. */
+function pickDate(currentDate, onPick) {
+  let cursor = currentDate.slice(0, 7);                       // month being shown, 'YYYY-MM'
+  const today = toLocalIso(new Date()).slice(0, 10), yesterday = toLocalIso(new Date(Date.now() - 864e5)).slice(0, 10);
+  const draw = () => {
+    const first = new Date(cursor + '-01T00:00'), blanks = first.getDay(), daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    $('calendarBox').innerHTML = `<div class="calHead"><button id="calPrev" aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month:'long', year:'numeric' })}</b><button id="calNext" aria-label="Next month">›</button></div>
+      <div class="calGrid">${'SMTWTFS'.split('').map(d => `<span class="muted small">${d}</span>`).join('')}${'<span></span>'.repeat(blanks)}${
+        Array.from({ length:daysInMonth }, (_, i) => { const iso = cursor + '-' + String(i + 1).padStart(2, '0');
+          return `<button class="day ${iso === currentDate ? 'on' : ''}" data-date="${iso}">${i + 1}</button>`; }).join('')}</div>`;
+    const shift = delta => { const d = new Date(cursor + '-01T00:00'); d.setMonth(d.getMonth() + delta); cursor = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); draw(); };
+    $('calPrev').onclick = () => shift(-1); $('calNext').onclick = () => shift(1);
+    $('calendarBox').querySelectorAll('[data-date]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.date); });
+  };
+  openSheet(`<h3 style="text-align:center">Select a date</h3>
+    <div class="chips" style="justify-content:center"><button class="chip big" data-date="${today}">Today</button><button class="chip big" data-date="${yesterday}">Yesterday</button></div><div id="calendarBox"></div>`, sheet => {
+    draw(); sheet.querySelectorAll('.chips [data-date]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.date); });
+  });
+}
+
+/** Three snapping wheels (hour, minute, AM/PM). Calls onPick('HH:MM') in 24-hour form. */
+function pickTime(currentTime, onPick) {
+  const [h24, minute0] = currentTime.split(':').map(Number), ITEM = 44;
+  const picked = { hourIndex:(h24 % 12 || 12) - 1, minuteIndex:minute0, periodIndex:h24 >= 12 ? 1 : 0 };
+  const wheel = (id, items) => `<div class="wheel" id="${id}">${items.map(v => `<div>${v}</div>`).join('')}</div>`;
+  openSheet(`<h3 style="text-align:center">Select time</h3><div class="wheels"><div class="wheelBar"></div>
+    ${wheel('hourWheel', Array.from({ length:12 }, (_, i) => i + 1))}${wheel('minuteWheel', Array.from({ length:60 }, (_, i) => String(i).padStart(2, '0')))}${wheel('periodWheel', ['AM', 'PM'])}</div>
+    <button id="setTime" class="primary">Set time</button>`, () => {
+    const setupWheel = (id, key) => {
+      const el = $(id), highlight = i => [...el.children].forEach((c, n) => c.classList.toggle('near', n === i));
+      el.scrollTop = picked[key] * ITEM; highlight(picked[key]);
+      el.addEventListener('scroll', () => { picked[key] = Math.round(el.scrollTop / ITEM); highlight(picked[key]); }, { passive:true });
+    };
+    setupWheel('hourWheel', 'hourIndex'); setupWheel('minuteWheel', 'minuteIndex'); setupWheel('periodWheel', 'periodIndex');
+    $('setTime').onclick = () => {
+      const hour24 = ((picked.hourIndex + 1) % 12) + (picked.periodIndex ? 12 : 0);
+      closeSheet(); onPick(String(hour24).padStart(2, '0') + ':' + String(picked.minuteIndex).padStart(2, '0'));
+    };
+  });
 }
 
 /** Bottom sheet listing the accounts with their balances. */
@@ -239,13 +326,13 @@ function pickAccount(onPick) {
     <button class="glass row" data-pick="${a.id}"><div class="icon">${icon(a.icon)}</div><div class="grow">${a.name}</div><span class="num">${formatMoney(a.balance)}</span></button>`).join('')}`,
     sheet => sheet.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); }));
 }
-/** Bottom sheet with round, coloured category icons (only categories of the chosen type). */
-function pickCategory(type, onPick) {
-  openSheet(`<h3 style="text-align:center">Select a category</h3><div class="catGrid">${state.categories.filter(c => c.type === type).map(c => `
-    <button data-pick="${c.id}"><span class="dot big" style="background:${c.color}">${icon(c.icon, 30)}</span><span>${c.name}</span></button>`).join('')}</div>
-    <button id="newCategoryButton" class="chip" style="margin:16px auto 0">${icon('plus', 16)}Add new category</button>`, sheet => {
+/** Bottom sheet with category chips (outline icon + name), the same look as the Settings list. */
+function pickCategory(type, onPick, selectedId) {
+  openSheet(`<h3 style="text-align:center">Select a category</h3><div class="chips">${state.categories.filter(c => c.type === type).map(c => `
+    <button class="chip big ${c.id === selectedId ? 'on' : ''}" data-pick="${c.id}">${icon(c.icon, 20)}${c.name}</button>`).join('')}</div>
+    <button id="newCategoryButton" class="chip big" style="margin:8px auto 0">${icon('plus', 18)}Add new category</button>`, sheet => {
     sheet.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); });
-    $('newCategoryButton').onclick = () => openNewCategorySheet(type, () => pickCategory(type, onPick));
+    $('newCategoryButton').onclick = () => openNewCategorySheet(type, () => pickCategory(type, onPick, selectedId));
   });
 }
 function openNewCategorySheet(type, onDone) {
