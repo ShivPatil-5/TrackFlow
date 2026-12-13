@@ -64,16 +64,22 @@ const EXTRA_COLORS = ['#AD1457','#00695C','#EF6C00','#4527A0','#2E7D32','#283593
 const ensureCategoryColors = () => state.categories.forEach((c, i) => { c.color = c.color || CATEGORY_COLORS[c.id] || EXTRA_COLORS[i % 6]; });
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-/** Format a number as money using the chosen currency and decimal places. */
+/** Format a number as money using the chosen currency and decimal places (the formatter is cached; building one per frame was slow). */
+let moneyFormatter = null, moneyFormatterKey = '';
 function formatMoney(value) {
-  const d = state.settings.decimals;
-  return new Intl.NumberFormat(undefined, { style:'currency', currency:state.settings.currency, minimumFractionDigits:d, maximumFractionDigits:d }).format(value);
+  const { currency, decimals } = state.settings, key = currency + decimals;
+  if (key !== moneyFormatterKey) {
+    moneyFormatter = new Intl.NumberFormat(undefined, { style:'currency', currency, minimumFractionDigits:decimals, maximumFractionDigits:decimals });
+    moneyFormatterKey = key;
+  }
+  return moneyFormatter.format(value);
 }
-/** Count a number up from 0 to its target (ease-out, ~0.9s). Elements opt in with data-count="123.4". */
+/** Count numbers up from 0 to their target (ease-out, ~0.9s). Elements opt in with data-count="123.4". Starting a new count cancels the old one. */
 function animateCounters(root) {
   root.querySelectorAll('[data-count]').forEach(el => {
-    const target = parseFloat(el.dataset.count), prefix = el.dataset.prefix || '', start = performance.now(), duration = 900;
+    const target = parseFloat(el.dataset.count), prefix = el.dataset.prefix || '', start = performance.now(), duration = 900, token = el._countToken = (el._countToken || 0) + 1;
     const tick = now => {
+      if (el._countToken !== token) return;                      // a newer animation took over
       const t = Math.min((now - start) / duration, 1), eased = 1 - Math.pow(1 - t, 3);
       el.textContent = prefix + formatMoney(target * eased);
       if (t < 1) requestAnimationFrame(tick);
@@ -81,6 +87,13 @@ function animateCounters(root) {
     requestAnimationFrame(tick);
   });
 }
+/** Shows numbers at zero (used for pages that are off-screen, so they count up when you arrive). */
+function zeroCounters(root) {
+  root.querySelectorAll('[data-count]').forEach(el => { el._countToken = (el._countToken || 0) + 1; el.textContent = (el.dataset.prefix || '') + formatMoney(0); });
+}
+const showCounters = (page, tabIndex) => activeTab === tabIndex ? animateCounters(page) : zeroCounters(page);
+/** Web Animations helper: resolves when done (or at once on engines without support). */
+const playAnimation = (el, frames, options) => el.animate ? el.animate(frames, options).finished.catch(() => {}) : Promise.resolve();
 const logsInViewedMonth = () => state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date));
 const sumLogs = (logs, type) => logs.filter(l => l.type === type).reduce((s, l) => s + l.amount, 0);
 const findCategory = id => state.categories.find(c => c.id === id) || { name:'Other', icon:'bag' };
@@ -104,8 +117,9 @@ function renderRecords() {
       : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}`;
   $('pageRecords').querySelectorAll('[data-delete-log]').forEach(b => b.onclick = () => {
     const log = state.logs.find(l => l.id === b.dataset.deleteLog); if (log) applyLogToAccounts(log, -1);   // undo its effect on balances
-    state.logs = state.logs.filter(l => l !== log); save(); renderAll(); });
-  animateCounters($('pageRecords'));
+    state.logs = state.logs.filter(l => l !== log); save();
+    playAnimation(b.closest('.row'), [{ opacity:1, transform:'none' }, { opacity:0, transform:'translateX(48px)' }], { duration:220, easing:'ease-in', fill:'forwards' }).then(renderAll); });
+  showCounters($('pageRecords'), 0);
 }
 
 function renderWallets() {
@@ -116,6 +130,7 @@ function renderWallets() {
       <button class="glass row" data-account="${a.id}"><div class="icon">${icon(a.icon)}</div>
         <div class="grow">${a.name}<div class="num" style="font-size:19px;margin-top:2px" data-count="${a.balance}"></div></div>${icon('plus', 18)}</button>`).join('')}`;
   $('pageWallets').querySelectorAll('[data-account]').forEach(b => b.onclick = () => openAdjustSheet(b.dataset.account));
+  showCounters($('pageWallets'), 1);
 }
 
 function renderAnalytics() {
@@ -136,6 +151,7 @@ function renderAnalytics() {
       <div class="row" style="padding:8px 4px"><div class="icon" style="width:36px;height:36px;color:${palette[i % 7]}">${icon(c.icon, 18)}</div>
         <div class="grow">${c.name}<div class="bar"><i style="background:${palette[i % 7]}" data-width="${amount / total * 100}"></i></div></div><span class="num" data-count="${amount}"></span></div>`; }).join('')}`
     : '<div class="empty muted">No expenses this month to analyse.</div>';
+  zeroCounters($('pageAnalytics'));
 }
 /** Plays the chart drawing + counting animation (called whenever the Analytics tab is shown). */
 function playAnalyticsAnimation() {
@@ -153,7 +169,6 @@ function renderAll() {
   $('monthLabel').textContent = monthTitle();
   document.documentElement.dataset.theme = state.settings.theme;
   renderRecords(); renderWallets(); renderAnalytics();
-  if (activeTab === 1) animateCounters($('pageWallets'));
   if (activeTab === 2) playAnalyticsAnimation();
 }
 
@@ -167,7 +182,8 @@ function openSheet(html, onMount) {
   const sheet = overlay.firstChild;
   [...sheet.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance of each block
   sheet.scrollTop = keepScroll; enableSwipeToClose(sheet);
-  overlay.classList.add('open'); onMount && onMount(sheet);
+  onMount && onMount(sheet);
+  requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('open')));   // let the content paint off-screen, then slide in
 }
 /** Drag a sheet down (when scrolled to its top) to dismiss it. It follows the finger, dims the backdrop, and closes on distance or a quick flick. */
 function enableSwipeToClose(sheet) {
@@ -270,10 +286,10 @@ function openComposer() {
       toAccountId:isTransfer ? draft.toAccountId : null, categoryId:isTransfer ? null : draft.categoryId,
       note:$('noteInput').value.trim(), date:draft.date, time:draft.time };
     applyLogToAccounts(log, 1); state.logs.push(log); viewedMonth = log.date.slice(0, 7);
-    save(); composer.classList.remove('open'); renderAll();
+    save(); composer.classList.remove('open'); setTimeout(renderAll, 360);   // redraw after the screen has slid away, so the count-up is seen
   };
   refresh(); [...composer.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance
-  void composer.offsetWidth; composer.classList.add('open');
+  requestAnimationFrame(() => requestAnimationFrame(() => composer.classList.add('open')));
 }
 
 /* ----- Custom date & time pickers (glass calendar + scroll wheels) ----- */
@@ -353,9 +369,9 @@ function openAdjustSheet(accountId) {
     <div class="seg"><button id="addMoney" class="on">Add</button><button id="deductMoney">Deduct</button></div>
     <button id="removeAccount" class="chip">Remove this account</button>`, () => {
     const apply = sign => { const amount = parseFloat($('adjustAmount').value); if (!(amount > 0)) return;
-      account.balance += sign * amount; save(); closeSheet(); renderAll(); animateCounters($('pageWallets')); };
+      account.balance += sign * amount; save(); closeSheet(); setTimeout(renderAll, 320); };
     $('addMoney').onclick = () => apply(1); $('deductMoney').onclick = () => apply(-1);
-    $('removeAccount').onclick = () => { state.accounts = state.accounts.filter(a => a.id !== accountId); save(); closeSheet(); renderAll(); animateCounters($('pageWallets')); };
+    $('removeAccount').onclick = () => { state.accounts = state.accounts.filter(a => a.id !== accountId); save(); closeSheet(); setTimeout(renderAll, 320); };
   });
 }
 
@@ -363,7 +379,7 @@ function openAddAccountSheet() {
   openSheet(`<h3>Add account</h3><input id="accountName" class="field" placeholder="Name (e.g. Paytm, SBI)">
     <input id="accountStart" class="field" type="number" inputmode="decimal" placeholder="Starting amount" step="any"><button id="saveAccount" class="primary">Add account</button>`, () => {
     $('saveAccount').onclick = () => { const name = $('accountName').value.trim(); if (!name) return;
-      state.accounts.push({ id:newId(), name, icon:'bank', balance:parseFloat($('accountStart').value) || 0 }); save(); closeSheet(); renderAll(); animateCounters($('pageWallets')); };
+      state.accounts.push({ id:newId(), name, icon:'bank', balance:parseFloat($('accountStart').value) || 0 }); save(); closeSheet(); setTimeout(renderAll, 320); };
   });
 }
 
@@ -382,7 +398,7 @@ function openMenuSheet() {
     <div class="chips" id="iconPicker">${PICKABLE_ICONS.map(n => `<button class="chip ${n === newIcon ? 'on' : ''}" data-value="${n}" aria-label="${n}">${icon(n, 18)}</button>`).join('')}</div>
     <button id="saveCategory" class="primary">Add category</button>`, () => {
     $('currencySelect').onchange = e => { state.settings.currency = e.target.value; save(); renderAll(); };
-    bindChoice($('themeSeg'), 'button', v => { state.settings.theme = v; save(); renderAll(); });
+    bindChoice($('themeSeg'), 'button', v => { state.settings.theme = v; save(); document.documentElement.dataset.theme = v; });   // theme only needs a class swap, no redraw
     bindChoice($('decimalSeg'), 'button', v => { state.settings.decimals = +v; save(); renderAll(); });
     bindChoice($('categoryTypeSeg'), 'button', v => newType = v); bindChoice($('iconPicker'), '.chip', v => newIcon = v);
     document.querySelectorAll('[data-remove-category]').forEach(b => b.onclick = () => {
@@ -400,34 +416,54 @@ $('tabBar').innerHTML = '<i id="tabIndicator"></i>' + TABS.map(([i, label], n) =
 function setActiveTab(index) {
   activeTab = index; updateFab(index);
   document.querySelectorAll('#tabBar button').forEach((b, n) => b.classList.toggle('active', n === index));
-  $('monthSwitch').style.visibility = index === 1 ? 'hidden' : 'visible';   // wallets are not month-based
+  $('monthSwitch').style.opacity = index === 1 ? 0 : 1; $('monthSwitch').style.pointerEvents = index === 1 ? 'none' : 'auto';   // wallets are not month-based
+}
+/** Plays the number / chart animation of a tab. */
+function playTabAnimation(index) {
   if (index === 0) animateCounters($('pageRecords'));
   if (index === 1) animateCounters($('pageWallets'));
   if (index === 2) playAnalyticsAnimation();
 }
-/** One floating button whose label and action follow the visible tab (hidden on Analytics). */
+/** One floating button whose label and action follow the visible tab (hidden on Analytics); the label cross-fades when it changes. */
 function updateFab(index) {
   const fab = $('fab'); fab.classList.toggle('hidden', index === 2);
-  if (index === 0) { fab.innerHTML = icon('plus', 20) + 'Add log'; fab.onclick = openComposer; }
-  if (index === 1) { fab.innerHTML = icon('plus', 20) + 'Add account'; fab.onclick = openAddAccountSheet; }
+  const mode = index === 0 ? 'log' : index === 1 ? 'account' : fab.dataset.mode;
+  if (mode === fab.dataset.mode) return;
+  fab.dataset.mode = mode; fab.innerHTML = icon('plus', 20) + (mode === 'log' ? 'Add log' : 'Add account'); fab.onclick = mode === 'log' ? openComposer : openAddAccountSheet;
+  fab.classList.remove('flip'); void fab.offsetWidth; fab.classList.add('flip');
 }
-// While swiping: slide the tab indicator and drift the background glows in step with the finger (one update per frame)
-let scrollUpdateQueued = false;
+// While swiping: slide the tab indicator and drift the glows (direct transforms, one update per frame; nothing else is touched)
+const glowElements = [...document.querySelectorAll('.glow')];
+let scrollUpdateQueued = false, settleTimer = 0, lastPlayedTab = 0;
 $('pages').addEventListener('scroll', () => {
-  if (scrollUpdateQueued) return; scrollUpdateQueued = true;
-  requestAnimationFrame(() => {
-    scrollUpdateQueued = false;
-    const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
-    $('tabIndicator').style.transform = `translateX(${progress * 100}%)`;
-    document.documentElement.style.setProperty('--parallax', -progress * 60 + 'px');
-    const index = Math.round(progress); if (index !== activeTab) setActiveTab(index);
-  });
+  if (!scrollUpdateQueued) {
+    scrollUpdateQueued = true;
+    requestAnimationFrame(() => {
+      scrollUpdateQueued = false;
+      const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
+      $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
+      glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
+      const index = Math.round(progress); if (index !== activeTab) setActiveTab(index);
+    });
+  }
+  clearTimeout(settleTimer);   // numbers count up only once the swipe has come to rest, so the swipe itself never competes with them
+  settleTimer = setTimeout(() => { if (lastPlayedTab !== activeTab) { lastPlayedTab = activeTab; playTabAnimation(activeTab); } }, 120);
 }, { passive:true });
 document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () =>
   $('pages').scrollTo({ left: b.dataset.tab * $('pages').clientWidth, behavior:'smooth' }));
 
-const shiftMonth = delta => { const d = new Date(viewedMonth + '-01T00:00'); d.setMonth(d.getMonth() + delta);
-  viewedMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); renderAll(); if (activeTab === 2) playAnalyticsAnimation(); };
+/** Changing month: the page slides out, redraws with the new month, then slides back in from the other side. */
+const shiftMonth = delta => {
+  const d = new Date(viewedMonth + '-01T00:00'); d.setMonth(d.getMonth() + delta);
+  viewedMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); $('monthLabel').textContent = monthTitle();
+  const page = $(activeTab === 2 ? 'pageAnalytics' : 'pageRecords'), direction = Math.sign(delta), ease = 'cubic-bezier(.2,.8,.2,1)';
+  playAnimation($('monthLabel'), [{ opacity:0, transform:`translateX(${direction * 14}px)` }, { opacity:1, transform:'none' }], { duration:260, easing:ease });
+  playAnimation(page, [{ opacity:1, transform:'none' }, { opacity:0, transform:`translateX(${-direction * 28}px)` }], { duration:140, easing:'ease-in', fill:'forwards' }).then(() => {
+    if (page.getAnimations) page.getAnimations().forEach(a => a.cancel());
+    renderAll();
+    playAnimation(page, [{ opacity:0, transform:`translateX(${direction * 28}px)` }, { opacity:1, transform:'none' }], { duration:300, easing:ease });
+  });
+};
 $('prevMonth').onclick = () => shiftMonth(-1); $('nextMonth').onclick = () => shiftMonth(1);
 $('menuButton').onclick = openMenuSheet;
 
