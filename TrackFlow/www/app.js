@@ -417,6 +417,7 @@ function setActiveTab(index) {
   activeTab = index; updateFab(index);
   document.querySelectorAll('#tabBar button').forEach((b, n) => b.classList.toggle('active', n === index));
   $('monthSwitch').style.opacity = index === 1 ? 0 : 1; $('monthSwitch').style.pointerEvents = index === 1 ? 'none' : 'auto';   // wallets are not month-based
+  playTabAnimation(index);   // start counting as soon as the new tab takes over
 }
 /** Plays the number / chart animation of a tab. */
 function playTabAnimation(index) {
@@ -434,23 +435,22 @@ function updateFab(index) {
 }
 // While swiping: slide the tab indicator and drift the glows (direct transforms, one update per frame; nothing else is touched)
 const glowElements = [...document.querySelectorAll('.glow')];
-let scrollUpdateQueued = false, settleTimer = 0, lastPlayedTab = 0;
+let scrollUpdateQueued = false, navigationTarget = null;   // navigationTarget: the tab a tap on the tab bar is travelling to
+$('pages').addEventListener('touchstart', () => navigationTarget = null, { passive:true });
 $('pages').addEventListener('scroll', () => {
-  if (!scrollUpdateQueued) {
-    scrollUpdateQueued = true;
-    requestAnimationFrame(() => {
-      scrollUpdateQueued = false;
-      const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
-      $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
-      glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
-      const index = Math.round(progress); if (index !== activeTab) setActiveTab(index);
-    });
-  }
-  clearTimeout(settleTimer);   // numbers count up only once the swipe has come to rest, so the swipe itself never competes with them
-  settleTimer = setTimeout(() => { if (lastPlayedTab !== activeTab) { lastPlayedTab = activeTab; playTabAnimation(activeTab); } }, 120);
+  if (scrollUpdateQueued) return; scrollUpdateQueued = true;
+  requestAnimationFrame(() => {
+    scrollUpdateQueued = false;
+    const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
+    $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
+    glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
+    const index = Math.round(progress);
+    // When travelling by tap, ignore the tabs passed on the way (no wasted count-ups)
+    if (index !== activeTab && (navigationTarget === null || index === navigationTarget)) { navigationTarget = null; setActiveTab(index); }
+  });
 }, { passive:true });
-document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () =>
-  $('pages').scrollTo({ left: b.dataset.tab * $('pages').clientWidth, behavior:'smooth' }));
+document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () => {
+  navigationTarget = +b.dataset.tab; $('pages').scrollTo({ left: b.dataset.tab * $('pages').clientWidth, behavior:'smooth' }); });
 
 /** Changing month: the page slides out, redraws with the new month, then slides back in from the other side. */
 const shiftMonth = delta => {

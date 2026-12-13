@@ -167,3 +167,8 @@ html,body{transition:background-color .35s,color .35s}
 #monthSwitch{transition:opacity .3s}
 @keyframes fabIn{from{opacity:0;transform:scale(.9)}}
 .fab.flip{animation:fabIn .35s cubic-bezier(.2,.8,.2,1)}
+
+/* ---------- v6: sheets use the same compositor-only slide as the add-log screen ----------
+   (before: a keyframe animation plus a per-block fade on tall content created many extra layers while sliding) */
+.sheet{transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
+#overlay.open .sheet:not(.swap),#overlay.open .sheet:not(.swap)>*{animation:none}
