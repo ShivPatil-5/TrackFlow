@@ -11,6 +11,7 @@ function installLiquidGlassFilter() {
     [[0, 255], [.16, 128], [.84, 128], [1, 0]].map(([offset, v]) => `<stop offset='${offset}' stop-color='rgb(${channel === 'r' ? v + ',0,0' : '0,' + v + ',0'})'/>`).join('') + '</linearGradient>';
   const map = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs>${gradient('h', 1, 0, 'r')}${gradient('v', 0, 1, 'g')}</defs>` +
     `<rect width='100' height='100' fill='url(#h)'/><rect width='100' height='100' fill='url(#v)' style='mix-blend-mode:screen'/></svg>`;   // red = sideways push, green = up/down push
+<<<<<<< HEAD
   // Filter chain: edge-lens map + soft turbulence noise -> combined displacement map -> pushes the pixels behind the element
   const holder = document.createElement('div');
   holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
@@ -20,6 +21,12 @@ function installLiquidGlassFilter() {
     `<feGaussianBlur in="noiseOpaque" stdDeviation="2" result="noiseSoft"/>` +                                                                           //    (smooth it so the bending is liquid, not grainy)
     `<feComposite in="edgeMap" in2="noiseSoft" operator="arithmetic" k1="0" k2="0.62" k3="0.38" k4="0" result="combinedMap"/>` +                         // 3. mix the two maps (middle grey = no movement is preserved)
     `<feDisplacementMap in="SourceGraphic" in2="combinedMap" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;                    // 4. move the backdrop pixels by up to ±12px
+=======
+  const holder = document.createElement('div');
+  holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">` +
+    `<feImage href="data:image/svg+xml,${encodeURIComponent(map)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="map" scale="0.16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+>>>>>>> 28a4d8354378de96901c238d370d70d3f5349536
   document.body.appendChild(holder.firstChild);
 }
 
@@ -125,7 +132,10 @@ function dateMarkHtml(date) {
   const text = new Date(date + 'T00:00').toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
   return `<div class="dateMark"><span>${date === today ? 'Today · ' : date === yesterday ? 'Yesterday · ' : ''}${text}</span></div>`;
 }
+<<<<<<< HEAD
 const escapeHtml = text => String(text || '').replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
+=======
+>>>>>>> 28a4d8354378de96901c238d370d70d3f5349536
 const formatTime = time => new Date('2000-01-01T' + time).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
 const sumLogs = (logs, type) => logs.filter(l => l.type === type).reduce((s, l) => s + l.amount, 0);
 const findCategory = id => state.categories.find(c => c.id === id) || { name:'Other', icon:'bag' };
@@ -142,8 +152,13 @@ function renderRecords() {
       <div class="muted flowRow">Expense <b class="num expense" data-count="${expense}"></b></div>
     </div>
     ${logs.length ? logs.map((l, i) => { const mark = i === 0 || logs[i - 1].date !== l.date ? dateMarkHtml(l.date) : ''; const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return mark + `
+<<<<<<< HEAD
       <div class="glass row tappable" data-log="${l.id}"><div class="icon">${icon(c.icon)}</div>
         <div class="grow"><div>${escapeHtml(l.note) || c.name}</div><div class="muted small">${c.name}${l.time ? ' · ' + formatTime(l.time) : ''}</div></div>
+=======
+      <div class="glass row"><div class="icon">${icon(c.icon)}</div>
+        <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name}${l.time ? ' · ' + formatTime(l.time) : ''}</div></div>
+>>>>>>> 28a4d8354378de96901c238d370d70d3f5349536
         <div class="num ${l.type}">${l.type === 'income' ? '+' : l.type === 'expense' ? '−' : ''}${formatMoney(l.amount)}</div>
         <button data-delete-log="${l.id}" class="muted" aria-label="Delete log">${icon('close', 18)}</button></div>`; }).join('')
       : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}`;
