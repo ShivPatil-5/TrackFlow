@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>TrackFlow</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Soft glows behind the glass so the blur has something to refract -->
+  <div class="glow glow-a"></div><div class="glow glow-b"></div>
+
+  <header>
+    <button id="menuButton" class="glass round" aria-label="Menu"></button>
+    <!-- Month toggle: every log is filed under the month shown here -->
+    <div id="monthSwitch" class="glass">
+      <button id="prevMonth" aria-label="Previous month">‹</button>
+      <span id="monthLabel"></span>
+      <button id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <span class="round"></span>
+  </header>
+
+  <!-- Swipeable pages: native scroll-snap gives smooth, GPU-driven swiping -->
+  <main id="pages">
+    <section id="pageRecords" class="page"></section>
+    <section id="pageWallets" class="page"></section>
+    <section id="pageAnalytics" class="page"></section>
+  </main>
+
+  <nav id="tabBar" class="glass"></nav>
+  <div id="overlay"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Builds a debug APK on GitHub's servers every time you push.
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install
+      - run: npx cap add android      # generates the native Android project
+      - run: npx cap sync android     # copies www/ into it
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrackFlow-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
