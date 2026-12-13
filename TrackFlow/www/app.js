@@ -3,6 +3,21 @@
    Sections: 1 Icons · 2 State · 3 Helpers · 4 Pages · 5 Sheets · 6 Startup
    ===================================================================== */
 
+/* ---------- 0. LIQUID GLASS FILTER ----------
+   Light bends where glass curves. This builds an SVG filter whose "displacement map" is neutral in the middle of an element and
+   pushes pixels near its edges, so whatever is behind the floating bars is visibly refracted there (used via backdrop-filter in the CSS). */
+function installLiquidGlassFilter() {
+  const gradient = (id, x2, y2, channel) => `<linearGradient id='${id}' x1='0' y1='0' x2='${x2}' y2='${y2}'>` +
+    [[0, 255], [.16, 128], [.84, 128], [1, 0]].map(([offset, v]) => `<stop offset='${offset}' stop-color='rgb(${channel === 'r' ? v + ',0,0' : '0,' + v + ',0'})'/>`).join('') + '</linearGradient>';
+  const map = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs>${gradient('h', 1, 0, 'r')}${gradient('v', 0, 1, 'g')}</defs>` +
+    `<rect width='100' height='100' fill='url(#h)'/><rect width='100' height='100' fill='url(#v)' style='mix-blend-mode:screen'/></svg>`;   // red = sideways push, green = up/down push
+  const holder = document.createElement('div');
+  holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">` +
+    `<feImage href="data:image/svg+xml,${encodeURIComponent(map)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="map" scale="0.16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+  document.body.appendChild(holder.firstChild);
+}
+
 /* ---------- 1. ICONS (24x24 stroke paths) ---------- */
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
@@ -94,7 +109,18 @@ function zeroCounters(root) {
 const showCounters = (page, tabIndex) => activeTab === tabIndex ? animateCounters(page) : zeroCounters(page);
 /** Web Animations helper: resolves when done (or at once on engines without support). */
 const playAnimation = (el, frames, options) => el.animate ? el.animate(frames, options).finished.catch(() => {}) : Promise.resolve();
-const logsInViewedMonth = () => state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date));
+/** Logs of the viewed month: newest day first, and inside a day the most recently added log on top. */
+const logsInViewedMonth = () => {
+  const creationOrder = new Map(state.logs.map((l, i) => [l.id, i]));
+  return state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date) || creationOrder.get(b.id) - creationOrder.get(a.id));
+};
+/** The labelled line that starts each day's group of logs, e.g. "Today · Sun, 13 Dec". */
+function dateMarkHtml(date) {
+  const today = toLocalIso(new Date()).slice(0, 10), yesterday = toLocalIso(new Date(Date.now() - 864e5)).slice(0, 10);
+  const text = new Date(date + 'T00:00').toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
+  return `<div class="dateMark"><span>${date === today ? 'Today · ' : date === yesterday ? 'Yesterday · ' : ''}${text}</span></div>`;
+}
+const formatTime = time => new Date('2000-01-01T' + time).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
 const sumLogs = (logs, type) => logs.filter(l => l.type === type).reduce((s, l) => s + l.amount, 0);
 const findCategory = id => state.categories.find(c => c.id === id) || { name:'Other', icon:'bag' };
 const monthTitle = () => new Date(viewedMonth + '-01T00:00').toLocaleDateString(undefined, { month:'long', year:'numeric' });
@@ -109,9 +135,9 @@ function renderRecords() {
       <div class="muted flowRow">Income <b class="num income" data-count="${income}"></b></div>
       <div class="muted flowRow">Expense <b class="num expense" data-count="${expense}"></b></div>
     </div>
-    ${logs.length ? logs.map(l => { const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return `
+    ${logs.length ? logs.map((l, i) => { const mark = i === 0 || logs[i - 1].date !== l.date ? dateMarkHtml(l.date) : ''; const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return mark + `
       <div class="glass row"><div class="icon">${icon(c.icon)}</div>
-        <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name} · ${l.date}</div></div>
+        <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name}${l.time ? ' · ' + formatTime(l.time) : ''}</div></div>
         <div class="num ${l.type}">${l.type === 'income' ? '+' : l.type === 'expense' ? '−' : ''}${formatMoney(l.amount)}</div>
         <button data-delete-log="${l.id}" class="muted" aria-label="Delete log">${icon('close', 18)}</button></div>`; }).join('')
       : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}`;
@@ -177,27 +203,27 @@ function openSheet(html, onMount) {
   const overlay = $('overlay'), previous = overlay.firstChild, isSwap = overlay.classList.contains('open') && previous;   // swap = replace a sheet that is already showing
   const title = (html.match(/<h3[^>]*>(.*?)<\/h3>/) || [])[1] || '';
   const silent = isSwap && previous.dataset.title === title;          // same sheet redrawn (e.g. after removing a category): no animation at all
-  const keepScroll = isSwap ? previous.scrollTop : 0;
-  overlay.innerHTML = `<div class="glass sheet ${isSwap ? 'swap' : ''} ${silent ? 'silent' : ''}" data-title="${title}"><div class="grabber"></div>${html}</div>`;
+  const keepScroll = isSwap ? previous.querySelector('.sheetBody').scrollTop : 0;
+  // The sheet itself never scrolls (so it slides as one light layer); only .sheetBody scrolls inside it
+  overlay.innerHTML = `<div class="glass sheet ${isSwap ? 'swap' : ''} ${silent ? 'silent' : ''}" data-title="${title}"><div class="grabber"></div><div class="sheetBody">${html}</div></div>`;
   const sheet = overlay.firstChild;
-  [...sheet.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));   // stagger the entrance of each block
-  sheet.scrollTop = keepScroll; enableSwipeToClose(sheet);
+  sheet.querySelector('.sheetBody').scrollTop = keepScroll; enableSwipeToClose(sheet);
   onMount && onMount(sheet);
   requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('open')));   // let the content paint off-screen, then slide in
 }
-/** Drag a sheet down (when scrolled to its top) to dismiss it. It follows the finger, dims the backdrop, and closes on distance or a quick flick. */
+/** Drag a sheet down (from its handle, or when its content is at the top) to dismiss it. It follows the finger, fades the scrim, and closes on distance or a quick flick. */
 function enableSwipeToClose(sheet) {
-  const overlay = $('overlay'); let startY = null, lastY = 0, lastTime = 0, velocity = 0, offset = 0;
+  const overlay = $('overlay'), body = sheet.querySelector('.sheetBody'); let startY = null, lastY = 0, lastTime = 0, velocity = 0, offset = 0;
   sheet.addEventListener('touchstart', e => {
-    startY = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; offset = 0; velocity = 0; lastY = e.touches[0].clientY; lastTime = e.timeStamp; }, { passive:true });
+    startY = (body.scrollTop <= 0 || e.target.closest('.grabber')) ? e.touches[0].clientY : null; offset = 0; velocity = 0; lastY = e.touches[0].clientY; lastTime = e.timeStamp; }, { passive:true });
   sheet.addEventListener('touchmove', e => {
     if (startY === null) return;
     const y = e.touches[0].clientY; offset = Math.max(0, y - startY); velocity = (y - lastY) / Math.max(1, e.timeStamp - lastTime); lastY = y; lastTime = e.timeStamp;
-    if (offset > 0) { sheet.style.transition = 'none'; overlay.style.transition = 'none'; sheet.style.transform = `translateY(${offset}px)`; overlay.style.setProperty('--dim', Math.max(0, 1 - offset / 500)); }
+    if (offset > 0) { overlay.classList.add('dragging'); sheet.style.transition = 'none'; sheet.style.transform = `translate3d(0,${offset}px,0)`; overlay.style.setProperty('--dim', Math.max(0, 1 - offset / 500)); }
   }, { passive:true });
   sheet.addEventListener('touchend', () => {
     if (startY === null) return; startY = null;
-    sheet.style.transition = ''; overlay.style.transition = ''; sheet.style.transform = ''; overlay.style.removeProperty('--dim');   // hand control back to CSS so release animates smoothly
+    overlay.classList.remove('dragging'); sheet.style.transition = ''; sheet.style.transform = ''; overlay.style.removeProperty('--dim');   // hand control back to CSS so release animates smoothly
     if (offset > 120 || velocity > 0.6) closeSheet();
   });
 }
@@ -467,4 +493,4 @@ const shiftMonth = delta => {
 $('prevMonth').onclick = () => shiftMonth(-1); $('nextMonth').onclick = () => shiftMonth(1);
 $('menuButton').onclick = openMenuSheet;
 
-renderAll(); setActiveTab(0);
+installLiquidGlassFilter(); renderAll(); setActiveTab(0);
