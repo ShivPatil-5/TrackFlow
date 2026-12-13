@@ -12,6 +12,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm install
       - run: npx cap add android      # generates the native Android project
+      - run: npx @capacitor/assets generate --android   # builds launcher icons from assets/icon.png
       - run: npx cap sync android     # copies www/ into it
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4

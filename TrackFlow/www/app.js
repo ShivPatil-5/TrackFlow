@@ -7,7 +7,7 @@
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   wallet:'M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h2', chart:'M5 20V10M12 20V4M19 20v-7',
-  plus:'M12 5v14M5 12h14', close:'M6 6l12 12M18 6L6 18',
+  plus:'M12 5v14M5 12h14', check:'M5 12l5 5 9-10', swap:'M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4', tag:'M3 12V4h8l10 10-8 8z', backspace:'M9 5h11v14H9L3 12zM12 9l6 6M18 9l-6 6', close:'M6 6l12 12M18 6L6 18',
   food:'M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8M17 3c-2 2-2 7 0 9v9', car:'M5 16h14M6 16l1.5-5h9L18 16M7 19v-3M17 19v-3',
   home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', bag:'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0', bolt:'M13 3L5 14h6l-1 7 8-11h-6z',
   job:'M4 8h16v11H4zM9 8V6h6v2M4 13h16', gift:'M4 11h16v9H4zM3 8h18v3H3zM12 8v12', phone:'M8 3h8v18H8zM11 18h2',
@@ -42,11 +42,15 @@ const defaultState = () => ({
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || defaultState();
 const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-let viewedMonth = new Date().toISOString().slice(0, 7);   // 'YYYY-MM' currently shown by the month toggle
+let viewedMonth = (d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 7))(new Date());   // 'YYYY-MM' currently shown by the month toggle
 let activeTab = 0;
 
 /* ---------- 3. HELPERS ---------- */
 const $ = id => document.getElementById(id);
+/** Gives every category a circle colour (defaults fixed, custom ones cycle through a palette). */
+const CATEGORY_COLORS = { food:'#C62828', transport:'#283593', rent:'#6A1B9A', shopping:'#EF6C00', bills:'#455A64', health:'#D84315', fun:'#4527A0', salary:'#2E7D32', gift:'#00695C' };
+const EXTRA_COLORS = ['#AD1457','#00695C','#EF6C00','#4527A0','#2E7D32','#283593'];
+const ensureCategoryColors = () => state.categories.forEach((c, i) => { c.color = c.color || CATEGORY_COLORS[c.id] || EXTRA_COLORS[i % 6]; });
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /** Format a number as money using the chosen currency and decimal places. */
@@ -80,16 +84,15 @@ function renderRecords() {
       <div class="bigNumber" data-count="${income - expense}"></div>
       <div class="muted">Income <b class="num income" data-count="${income}"></b> &nbsp;·&nbsp; Expense <b class="num expense" data-count="${expense}"></b></div>
     </div>
-    ${logs.length ? logs.map(l => { const c = findCategory(l.categoryId); return `
-      <div class="glass row"><div class="icon">${icon(c.icon)}</div>
+    ${logs.length ? logs.map(l => { const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return `
+      <div class="glass row"><div class="icon" style="${c.color ? 'background:' + c.color + ';color:#fff;border-radius:50%' : ''}">${icon(c.icon)}</div>
         <div class="grow"><div>${l.note || c.name}</div><div class="muted small">${c.name} · ${l.date}</div></div>
-        <div class="num ${l.type}">${l.type === 'income' ? '+' : '−'}${formatMoney(l.amount)}</div>
+        <div class="num ${l.type}">${l.type === 'income' ? '+' : l.type === 'expense' ? '−' : ''}${formatMoney(l.amount)}</div>
         <button data-delete-log="${l.id}" class="muted" aria-label="Delete log">${icon('close', 18)}</button></div>`; }).join('')
-      : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}
-    <button id="addLogButton" class="glass fab">${icon('plus', 20)}Add log</button>`;
+      : '<div class="empty muted">No logs for this month yet.<br>Tap “Add log” to start.</div>'}`;
   $('pageRecords').querySelectorAll('[data-delete-log]').forEach(b => b.onclick = () => {
-    state.logs = state.logs.filter(l => l.id !== b.dataset.deleteLog); save(); renderAll(); });
-  $('addLogButton').onclick = openAddLogSheet;
+    const log = state.logs.find(l => l.id === b.dataset.deleteLog); if (log) applyLogToAccounts(log, -1);   // undo its effect on balances
+    state.logs = state.logs.filter(l => l !== log); save(); renderAll(); });
   animateCounters($('pageRecords'));
 }
 
@@ -99,10 +102,8 @@ function renderWallets() {
     <div class="glass hero"><div class="muted">Total across accounts</div><div class="bigNumber" data-count="${total}"></div></div>
     ${state.accounts.map(a => `
       <button class="glass row" data-account="${a.id}"><div class="icon">${icon(a.icon)}</div>
-        <div class="grow">${a.name}<div class="num" style="font-size:19px;margin-top:2px" data-count="${a.balance}"></div></div>${icon('plus', 18)}</button>`).join('')}
-    <button id="addAccountButton" class="glass fab">${icon('plus', 20)}Add account</button>`;
+        <div class="grow">${a.name}<div class="num" style="font-size:19px;margin-top:2px" data-count="${a.balance}"></div></div>${icon('plus', 18)}</button>`).join('')}`;
   $('pageWallets').querySelectorAll('[data-account]').forEach(b => b.onclick = () => openAdjustSheet(b.dataset.account));
-  $('addAccountButton').onclick = openAddAccountSheet;
 }
 
 function renderAnalytics() {
@@ -136,6 +137,7 @@ function playAnalyticsAnimation() {
 }
 
 function renderAll() {
+  ensureCategoryColors();
   $('monthLabel').textContent = monthTitle();
   document.documentElement.dataset.theme = state.settings.theme;
   renderRecords(); renderWallets(); renderAnalytics();
@@ -156,29 +158,104 @@ function bindChoice(root, selector, onPick) {
     root.querySelectorAll(selector).forEach(b => b.classList.remove('on')); btn.classList.add('on'); onPick(btn.dataset.value); });
 }
 
-function openAddLogSheet() {
-  let type = 'expense', categoryId = null;
-  // Default date: today when viewing the current month, otherwise the 1st of the viewed month
-  const today = new Date().toISOString().slice(0, 10), defaultDate = today.startsWith(viewedMonth) ? today : viewedMonth + '-01';
-  openSheet(`<h3>Add log</h3>
-    <div class="seg" id="typeSeg"><button data-value="expense" class="on">Expense</button><button data-value="income">Income</button></div>
-    <input id="amountInput" class="field" type="number" inputmode="decimal" placeholder="Amount" step="any">
-    <div class="chips" id="categoryChips"></div>
-    <input id="noteInput" class="field" placeholder="Note (optional)"><input id="dateInput" class="field" type="date" value="${defaultDate}">
-    <button id="saveLog" class="primary">Save log</button>`, sheet => {
-    const drawCategories = () => {
-      const list = state.categories.filter(c => c.type === type); categoryId = list[0] && list[0].id;
-      $('categoryChips').innerHTML = list.map(c => `<button class="chip ${c.id === categoryId ? 'on' : ''}" data-value="${c.id}">${icon(c.icon, 16)}${c.name}</button>`).join('');
-      bindChoice($('categoryChips'), '.chip', value => categoryId = value);
-    };
-    bindChoice($('typeSeg'), 'button', value => { type = value; drawCategories(); }); drawCategories();
-    $('saveLog').onclick = () => {
-      const amount = parseFloat($('amountInput').value);
-      if (!(amount > 0) || !categoryId) return $('amountInput').focus();
-      state.logs.push({ id:newId(), type, amount, categoryId, note:$('noteInput').value.trim(), date:$('dateInput').value || defaultDate });
-      viewedMonth = ($('dateInput').value || defaultDate).slice(0, 7);   // jump to the month the log was saved in
-      save(); closeSheet(); renderAll();
-    };
+/* ----- Add-log composer: full screen, calculator-style amount entry ----- */
+const KEYPAD = ['+','7','8','9','−','4','5','6','×','1','2','3','÷','0','.','='];   // operators sit in the left column
+const OPERATORS = '+−×÷';
+
+/** Evaluates an expression like "120+45×2". Returns NaN while it is incomplete or invalid. */
+function evaluateExpression(expression) {
+  const js = expression.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  if (!/^[0-9+\-*/.]+$/.test(js)) return NaN;               // whitelist: digits and operators only
+  try { const result = Function('"use strict";return (' + js + ')')(); return isFinite(result) ? result : NaN; } catch (e) { return NaN; }
+}
+/** Applies (sign = 1) or undoes (sign = -1) a log's effect on the account balances. */
+function applyLogToAccounts(log, sign) {
+  const from = state.accounts.find(a => a.id === log.accountId), to = state.accounts.find(a => a.id === log.toAccountId);
+  if (log.type === 'income' && from) from.balance += sign * log.amount;
+  if (log.type === 'expense' && from) from.balance -= sign * log.amount;
+  if (log.type === 'transfer') { if (from) from.balance -= sign * log.amount; if (to) to.balance += sign * log.amount; }
+}
+
+function openComposer() {
+  const now = new Date(), localIso = new Date(now - now.getTimezoneOffset() * 60000).toISOString();
+  const draft = {                                            // everything the user is typing, before Save
+    type:'expense', accountId:(state.accounts[0] || {}).id, toAccountId:(state.accounts[1] || {}).id, categoryId:null, expression:'',
+    date: localIso.slice(0, 10).startsWith(viewedMonth) ? localIso.slice(0, 10) : viewedMonth + '-01', time: localIso.slice(11, 16)
+  };
+  const composer = $('composer'), accountName = id => (state.accounts.find(a => a.id === id) || { name:'Account' }).name;
+  composer.innerHTML = `
+    <div class="composerTop"><button id="cancelLog" class="muted">${icon('close', 20)}Cancel</button><button id="saveLog">${icon('check', 20)}Save</button></div>
+    <div class="seg tabs" id="typeSeg"><button data-value="income">Income</button><button data-value="expense">Expense</button><button data-value="transfer">Transfer</button></div>
+    <div class="pickRow"><div><div class="muted small" id="leftLabel"></div><button id="leftPick" class="glass pick"></button></div>
+      <div><div class="muted small" id="rightLabel"></div><button id="rightPick" class="glass pick"></button></div></div>
+    <textarea id="noteInput" class="glass notes" placeholder="Add notes"></textarea>
+    <div class="glass display"><span id="expressionText"></span><button id="backspace" aria-label="Backspace">${icon('backspace', 26)}</button></div>
+    <div class="keypad">${KEYPAD.map(k => `<button class="key ${OPERATORS.includes(k) || k === '=' ? 'op' : ''}" data-key="${k}">${k}</button>`).join('')}</div>
+    <div class="dateRow"><input id="dateInput" type="date" class="field" value="${draft.date}"><input id="timeInput" type="time" class="field" value="${draft.time}"></div>`;
+
+  /** Redraws the parts of the composer that depend on the draft. */
+  const refresh = () => {
+    const isTransfer = draft.type === 'transfer', category = state.categories.find(c => c.id === draft.categoryId);
+    composer.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.value === draft.type));
+    $('leftLabel').textContent = isTransfer ? 'From' : 'Account'; $('rightLabel').textContent = isTransfer ? 'To' : 'Category';
+    $('leftPick').innerHTML = icon('wallet', 20) + accountName(draft.accountId);
+    $('rightPick').innerHTML = isTransfer ? icon('wallet', 20) + accountName(draft.toAccountId)
+      : category ? `<span class="dot" style="background:${category.color}">${icon(category.icon, 16)}</span>${category.name}` : icon('tag', 20) + 'Category';
+    $('expressionText').textContent = draft.expression || '0';
+  };
+  bindChoice($('typeSeg'), 'button', type => {
+    draft.type = type; const c = state.categories.find(x => x.id === draft.categoryId); if (!c || c.type !== type) draft.categoryId = null; refresh(); });
+  $('leftPick').onclick = () => pickAccount(id => { draft.accountId = id; refresh(); });
+  $('rightPick').onclick = () => draft.type === 'transfer' ? pickAccount(id => { draft.toAccountId = id; refresh(); })
+                                                           : pickCategory(draft.type, id => { draft.categoryId = id; refresh(); });
+  composer.querySelectorAll('[data-key]').forEach(btn => btn.onclick = () => {
+    const key = btn.dataset.key;
+    if (key === '=') { const result = evaluateExpression(draft.expression); if (!isNaN(result)) draft.expression = String(Math.round(result * 100) / 100); }
+    else if (OPERATORS.includes(key)) {
+      if (!draft.expression) return;
+      if (OPERATORS.includes(draft.expression.slice(-1))) draft.expression = draft.expression.slice(0, -1);   // swap the previous operator
+      draft.expression += key;
+    } else draft.expression += key;
+    refresh();
+  });
+  $('backspace').onclick = () => { draft.expression = draft.expression.slice(0, -1); refresh(); };
+  $('cancelLog').onclick = () => composer.classList.remove('open');
+  $('saveLog').onclick = () => {
+    const amount = evaluateExpression(draft.expression), isTransfer = draft.type === 'transfer';
+    if (!(amount > 0)) { $('expressionText').classList.add('error'); return setTimeout(() => $('expressionText').classList.remove('error'), 600); }
+    if (isTransfer ? draft.accountId === draft.toAccountId : !draft.categoryId) return $('rightPick').click();   // ask for what is missing
+    const log = { id:newId(), type:draft.type, amount:Math.round(amount * 100) / 100, accountId:draft.accountId,
+      toAccountId:isTransfer ? draft.toAccountId : null, categoryId:isTransfer ? null : draft.categoryId,
+      note:$('noteInput').value.trim(), date:$('dateInput').value || draft.date, time:$('timeInput').value };
+    applyLogToAccounts(log, 1); state.logs.push(log); viewedMonth = log.date.slice(0, 7);
+    save(); composer.classList.remove('open'); renderAll();
+  };
+  refresh(); void composer.offsetWidth; composer.classList.add('open');
+}
+
+/** Bottom sheet listing the accounts with their balances. */
+function pickAccount(onPick) {
+  openSheet(`<h3 style="text-align:center">Select an account</h3>${state.accounts.map(a => `
+    <button class="glass row" data-pick="${a.id}"><div class="icon">${icon(a.icon)}</div><div class="grow">${a.name}</div><span class="num">${formatMoney(a.balance)}</span></button>`).join('')}`,
+    sheet => sheet.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); }));
+}
+/** Bottom sheet with round, coloured category icons (only categories of the chosen type). */
+function pickCategory(type, onPick) {
+  openSheet(`<h3 style="text-align:center">Select a category</h3><div class="catGrid">${state.categories.filter(c => c.type === type).map(c => `
+    <button data-pick="${c.id}"><span class="dot big" style="background:${c.color}">${icon(c.icon, 30)}</span><span>${c.name}</span></button>`).join('')}</div>
+    <button id="newCategoryButton" class="chip" style="margin:16px auto 0">${icon('plus', 16)}Add new category</button>`, sheet => {
+    sheet.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { closeSheet(); onPick(b.dataset.pick); });
+    $('newCategoryButton').onclick = () => openNewCategorySheet(type, () => pickCategory(type, onPick));
+  });
+}
+function openNewCategorySheet(type, onDone) {
+  let chosenIcon = PICKABLE_ICONS[0];
+  openSheet(`<h3>New ${type} category</h3><input id="newCategoryName" class="field" placeholder="Name">
+    <div class="chips" id="newIconPicker">${PICKABLE_ICONS.map(n => `<button class="chip ${n === chosenIcon ? 'on' : ''}" data-value="${n}" aria-label="${n}">${icon(n, 18)}</button>`).join('')}</div>
+    <button id="createCategory" class="primary">Add category</button>`, () => {
+    bindChoice($('newIconPicker'), '.chip', v => chosenIcon = v);
+    $('createCategory').onclick = () => { const name = $('newCategoryName').value.trim(); if (!name) return;
+      state.categories.push({ id:newId(), name, icon:chosenIcon, type }); ensureCategoryColors(); save(); onDone(); };
   });
 }
 
@@ -231,19 +308,34 @@ function openMenuSheet() {
 /* ---------- 6. STARTUP: tabs, swiping, month toggle ---------- */
 const TABS = [['list','Records'], ['wallet','Wallets'], ['chart','Analytics']];
 $('menuButton').innerHTML = icon('menu');
-$('tabBar').innerHTML = TABS.map(([i, label], n) => `<button data-tab="${n}">${icon(i)}<span>${label}</span></button>`).join('');
+$('tabBar').innerHTML = '<i id="tabIndicator"></i>' + TABS.map(([i, label], n) => `<button data-tab="${n}">${icon(i)}<span>${label}</span></button>`).join('');
 
 function setActiveTab(index) {
-  activeTab = index;
+  activeTab = index; updateFab(index);
   document.querySelectorAll('#tabBar button').forEach((b, n) => b.classList.toggle('active', n === index));
   $('monthSwitch').style.visibility = index === 1 ? 'hidden' : 'visible';   // wallets are not month-based
   if (index === 0) animateCounters($('pageRecords'));
   if (index === 1) animateCounters($('pageWallets'));
   if (index === 2) playAnalyticsAnimation();
 }
-// Keep the tab bar in sync while the user swipes (native scroll-snap does the smooth motion)
+/** One floating button whose label and action follow the visible tab (hidden on Analytics). */
+function updateFab(index) {
+  const fab = $('fab'); fab.classList.toggle('hidden', index === 2);
+  if (index === 0) { fab.innerHTML = icon('plus', 20) + 'Add log'; fab.onclick = openComposer; }
+  if (index === 1) { fab.innerHTML = icon('plus', 20) + 'Add account'; fab.onclick = openAddAccountSheet; }
+}
+// While swiping: slide the tab indicator and drift the background glows in step with the finger (one update per frame)
+let scrollUpdateQueued = false;
 $('pages').addEventListener('scroll', () => {
-  const index = Math.round($('pages').scrollLeft / $('pages').clientWidth); if (index !== activeTab) setActiveTab(index); }, { passive:true });
+  if (scrollUpdateQueued) return; scrollUpdateQueued = true;
+  requestAnimationFrame(() => {
+    scrollUpdateQueued = false;
+    const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
+    $('tabIndicator').style.transform = `translateX(${progress * 100}%)`;
+    document.documentElement.style.setProperty('--parallax', -progress * 60 + 'px');
+    const index = Math.round(progress); if (index !== activeTab) setActiveTab(index);
+  });
+}, { passive:true });
 document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () =>
   $('pages').scrollTo({ left: b.dataset.tab * $('pages').clientWidth, behavior:'smooth' }));
 
