@@ -170,7 +170,7 @@ html,body{transition:background-color .35s,color .35s}
 
 /* ---------- v6: sheets use the same compositor-only slide as the add-log screen ----------
    (before: a keyframe animation plus a per-block fade on tall content created many extra layers while sliding) */
-.sheet{contain:layout paint;backface-visibility:hidden;transition:transform .38s cubic-bezier(.32,.72,0,1)}
+.sheet{transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
 #overlay.open .sheet:not(.swap),#overlay.open .sheet:not(.swap)>*{animation:none}
 
 /* ---------- v7: sheet structure, scrim layer, date marks, liquid glass ---------- */
@@ -181,8 +181,8 @@ html,body{transition:background-color .35s,color .35s}
 .grabber::before{content:'';position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--muted);opacity:.5}
 /* The dimming scrim is its own layer that only fades (opacity runs on the GPU); animating a full-screen background colour was repainting every frame */
 #overlay,#overlay.open{background:none;transition:none}
-#overlay::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;will-change:opacity;transition:opacity .32s cubic-bezier(.32,.72,0,1);pointer-events:none}
-#overlay.open::before{opacity:var(--dim,1)}
+#overlay::before{content:'';position:absolute;inset:0;background:#000;opacity:0;transition:opacity .45s cubic-bezier(.32,.72,0,1);pointer-events:none}
+#overlay.open::before{opacity:calc(.5 * var(--dim,1))}
 #overlay.dragging::before{transition:none}
 
 /* Date marks in the log list */
@@ -194,10 +194,42 @@ html,body{transition:background-color .35s,color .35s}
   box-shadow:inset 0 1.5px 0 var(--rim-top),inset 0 -1.5px 0 var(--rim-bottom),inset 4px 5px 12px -6px rgba(150,200,255,.38),inset -4px -5px 12px -6px rgba(255,180,130,.3),inset 0 0 0 .5px rgba(255,255,255,.22),0 14px 34px var(--shadow)}
 [data-theme=light] .glass:not(.sheet){box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.42),inset 4px 5px 14px -6px rgba(110,160,255,.45),inset -4px -5px 14px -6px rgba(255,160,120,.4),inset 0 0 26px rgba(255,255,255,.5),0 16px 38px rgba(70,90,140,.22)}
 /* Real refraction on the floating bars: the displacement filter bends the content scrolling behind them */
-body:has(#overlay.open) #tabBar,body:has(#overlay.open) #monthSwitch,body:has(#overlay.open) #menuButton,body:has(#overlay.open) #fab{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#tabBar,#monthSwitch,#menuButton,#fab,#summaryButton{backdrop-filter:url(#liquidGlass) blur(1px) saturate(190%) brightness(1.12) contrast(1.05);-webkit-backdrop-filter:url(#liquidGlass) blur(1px) saturate(190%) brightness(1.12) contrast(1.05)}
 
 /* ---------- v8: edit title, tappable rows, dot grid (gives the glass something to bend) ---------- */
 .composerTitle{align-self:center;font-weight:600;letter-spacing:.4px}
 .row.tappable{cursor:pointer}
 body{background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1.2px);background-size:22px 22px;background-attachment:fixed}
 [data-theme=light] body{background-image:radial-gradient(rgba(40,55,95,.16) 1px,transparent 1.2px)}
+
+/* ---------- v9: summary panel, chart, liquid rim ---------- */
+:root{--grid:rgba(255,255,255,.1)}[data-theme=light]{--grid:rgba(16,20,31,.12)}
+.segPill{width:calc((100% - 8px) / var(--segs,3))}
+#summaryButton{transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1)}
+#summaryButton.away{opacity:0;pointer-events:none;transform:scale(.8)}
+#summary{position:fixed;inset:0;z-index:12;background:var(--aurora),var(--bg);display:flex;flex-direction:column;gap:12px;pointer-events:none;will-change:transform;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px);transform:translate3d(0,100%,0);transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
+#summary.open{transform:none;pointer-events:auto}
+#summary.open>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 35ms + 150ms)}
+#summary .glass{backdrop-filter:none;-webkit-backdrop-filter:none}
+.summaryBody{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding-bottom:8px}
+.yearRow{display:flex;align-items:center;justify-content:center;gap:18px}.yearRow button{width:40px;height:40px;border-radius:20px;background:var(--chip);font-size:20px}
+.yearRow b{min-width:64px;text-align:center;font-size:18px}
+.monthGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.monthGrid .chip{justify-content:center;padding:8px 2px;gap:5px}
+.monthDot{width:8px;height:8px;border-radius:50%;flex:none}
+.chartCard{padding:14px 10px;border-radius:24px}.chartReadout{min-height:18px;font-size:13px;padding:0 6px 8px}.chartScroll{overflow-x:auto}
+.axisText{fill:var(--muted);font-size:9.5px}.gridLine{stroke:var(--grid);stroke-width:1}.valText{fill:var(--text);font-size:9px;opacity:0}
+.trendLine{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.trendArea{fill:url(#areaFill);opacity:0}.revealRect{width:0}
+.trendDot{fill:var(--bg);stroke:var(--accent);stroke-width:2.2;transform-box:fill-box;transform-origin:center;transform:scale(0)}
+.hit{fill:transparent;cursor:pointer}.chartBar{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);cursor:pointer}
+.chart.in .trendLine{stroke-dashoffset:0;transition:stroke-dashoffset 1.4s cubic-bezier(.3,.7,.2,1)}
+.chart.in .revealRect{width:340px;transition:width 1.4s cubic-bezier(.3,.7,.2,1)}
+.chart.in .trendArea{opacity:1;transition:opacity .6s .1s}
+.chart.in .trendDot{transform:scale(1);transition:transform .5s cubic-bezier(.3,1.7,.5,1) var(--delay)}
+.chart.in .chartBar{transform:scaleY(1);transition:transform 1s cubic-bezier(.2,.9,.25,1) var(--delay)}
+.chart.in .valText{opacity:1;transition:opacity .5s calc(var(--delay) + .7s)}
+/* Iridescent rim on the floating liquid-glass pieces: a gradient ring (white / warm / cool), like light leaving the edge of a glass lens */
+#tabBar::after,#monthSwitch::after,#menuButton::after,#fab::after,#summaryButton::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
+  background:conic-gradient(from 200deg,rgba(255,255,255,.95),rgba(255,255,255,.08) 22%,rgba(255,170,110,.55) 45%,rgba(255,255,255,.1) 60%,rgba(120,180,255,.7) 80%,rgba(255,255,255,.95));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}

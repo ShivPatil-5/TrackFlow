@@ -11,6 +11,9 @@ function installLiquidGlassFilter() {
     [[0, 255], [.16, 128], [.84, 128], [1, 0]].map(([offset, v]) => `<stop offset='${offset}' stop-color='rgb(${channel === 'r' ? v + ',0,0' : '0,' + v + ',0'})'/>`).join('') + '</linearGradient>';
   const map = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs>${gradient('h', 1, 0, 'r')}${gradient('v', 0, 1, 'g')}</defs>` +
     `<rect width='100' height='100' fill='url(#h)'/><rect width='100' height='100' fill='url(#v)' style='mix-blend-mode:screen'/></svg>`;   // red = sideways push, green = up/down push
+  const disperse = (name, scale, matrix) =>       // displace the backdrop, then keep only one colour channel of the result
+    `<feDisplacementMap in="SourceGraphic" in2="combinedMap" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="shifted${name}"/>` +
+    `<feColorMatrix in="shifted${name}" type="matrix" values="${matrix}" result="disp${name}"/>`;
   // Filter chain: edge-lens map + soft turbulence noise -> combined displacement map -> pushes the pixels behind the element
   const holder = document.createElement('div');
   holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
@@ -18,8 +21,9 @@ function installLiquidGlassFilter() {
     `<feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="noise"/>` +                                           // 2. organic ripple noise
     `<feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" result="noiseOpaque"/>` +                              //    (force full opacity so it can be used as a map)
     `<feGaussianBlur in="noiseOpaque" stdDeviation="2" result="noiseSoft"/>` +                                                                           //    (smooth it so the bending is liquid, not grainy)
-    `<feComposite in="edgeMap" in2="noiseSoft" operator="arithmetic" k1="0" k2="0.62" k3="0.38" k4="0" result="combinedMap"/>` +                         // 3. mix the two maps (middle grey = no movement is preserved)
-    `<feDisplacementMap in="SourceGraphic" in2="combinedMap" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;                    // 4. move the backdrop pixels by up to ±12px
+    `<feComposite in="edgeMap" in2="noiseSoft" operator="arithmetic" k1="0" k2="0.68" k3="0.32" k4="0" result="combinedMap"/>` +                         // 3. mix the two maps (middle grey = no movement is preserved)
+    disperse('R', 30, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0') + disperse('G', 38, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0') + disperse('B', 46, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0') +   // 4. bend each colour channel by a slightly different amount...
+    `<feBlend in="dispR" in2="dispG" mode="screen" result="rg"/><feBlend in="rg" in2="dispB" mode="screen"/></filter></svg>`;                           // 5. ...and add them back together: rainbow fringes at the edges
   document.body.appendChild(holder.firstChild);
 }
 
@@ -27,7 +31,7 @@ function installLiquidGlassFilter() {
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   wallet:'M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h2', chart:'M5 20V10M12 20V4M19 20v-7',
-  plus:'M12 5v14M5 12h14', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  plus:'M12 5v14M5 12h14', trend:'M3 17l6-6 4 4 8-9M15 6h6v6', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   coffee:'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3', game:'M6 9h12a3 3 0 0 1 3 3v3a2 2 0 0 1-3.5 1.3L16 15H8l-1.5 1.3A2 2 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v2M7 12h2M16 11.5h.01M18 12.5h.01',
   music:'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', shirt:'M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z',
   wifi:'M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5h.01', fuel:'M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5',
@@ -461,15 +465,151 @@ function openMenuSheet() {
   });
 }
 
+/* ---------- 7. SUMMARY: yearly trend of one category, or comparison of several categories / months ---------- */
+const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_COLORS = ['#C4B5FD','#7DD3FC','#FCD34D','#FF9A8B','#86EFAC','#F9A8D4','#FDBA74','#A5B4FC','#FDE68A','#E5E7EB','#FDA4AF','#D8B4FE'];
+const compactNumber = new Intl.NumberFormat(undefined, { notation:'compact', maximumFractionDigits:1 });
+const summary = { mode:'trend', year:new Date().getFullYear(), trendCategory:null, compareCategories:[], compareMonths:[] };   // what the user has chosen
+
+const expenseCategories = () => state.categories.filter(c => c.type === 'expense');
+/** Expenses of one category in one month (monthIndex 0-11) of the chosen year. */
+const monthlyExpense = (categoryId, monthIndex) => {
+  const prefix = summary.year + '-' + String(monthIndex + 1).padStart(2, '0');
+  return state.logs.filter(l => l.type === 'expense' && l.categoryId === categoryId && l.date.startsWith(prefix)).reduce((sum, l) => sum + l.amount, 0);
+};
+const yearlyExpense = categoryId => Array.from({ length:12 }, (_, month) => monthlyExpense(categoryId, month));
+/** Rounds a maximum up to a tidy axis value (1, 2, 5 × 10ⁿ). */
+const niceMax = value => { const power = Math.pow(10, Math.floor(Math.log10(value))), f = value / power; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * power; };
+
+/** Sensible starting choices: the biggest spending categories, and this month against last month. */
+function chooseSummaryDefaults() {
+  const ranked = expenseCategories().map(c => ({ id:c.id, total:yearlyExpense(c.id).reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total).map(c => c.id);
+  if (!ranked.includes(summary.trendCategory)) summary.trendCategory = ranked[0] || null;
+  summary.compareCategories = summary.compareCategories.filter(id => ranked.includes(id));
+  if (!summary.compareCategories.length) summary.compareCategories = ranked.slice(0, 3);
+  if (!summary.compareMonths.length) { const month = new Date().getMonth(); summary.compareMonths = month > 0 ? [month - 1, month] : [0]; }
+}
+
+function openSummary() {
+  chooseSummaryDefaults();
+  const panel = $('summary');
+  panel.innerHTML = `
+    <div class="composerTop"><button id="closeSummary" class="muted">${icon('close', 20)}Close</button><span class="composerTitle muted">Summary</span><span style="width:84px"></span></div>
+    <div class="seg tabs" id="summaryModeSeg" style="--segs:2"><i class="segPill"></i><button data-value="trend">Trend</button><button data-value="compare">Compare</button></div>
+    <div class="summaryBody" id="summaryBody"></div>`;
+  syncModeSwitch();
+  bindChoice($('summaryModeSeg'), 'button', mode => { if (mode === summary.mode) return; const direction = mode === 'compare' ? 1 : -1; summary.mode = mode; slideSummaryBody(direction); });
+  $('closeSummary').onclick = () => panel.classList.remove('open');
+  drawSummaryBody();
+  [...panel.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));       // staggered entrance
+  requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('open')));
+}
+function syncModeSwitch() {
+  $('summaryModeSeg').style.setProperty('--idx', summary.mode === 'trend' ? 0 : 1);          // slides the highlight pill
+  $('summaryModeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.value === summary.mode));
+}
+/** Switching Trend <-> Compare: the content slides out, is rebuilt, and slides back in from the other side. */
+function slideSummaryBody(direction) {
+  const body = $('summaryBody'); syncModeSwitch();
+  playAnimation(body, [{ opacity:1, transform:'none' }, { opacity:0, transform:`translateX(${-direction * 30}px)` }], { duration:150, easing:'ease-in', fill:'forwards' }).then(() => {
+    if (body.getAnimations) body.getAnimations().forEach(a => a.cancel());
+    drawSummaryBody();
+    playAnimation(body, [{ opacity:0, transform:`translateX(${direction * 30}px)` }, { opacity:1, transform:'none' }], { duration:320, easing:'cubic-bezier(.2,.8,.2,1)' });
+  });
+}
+
+/** Builds the controls (year, category chips, month chips) and the chart card for the current mode. */
+function drawSummaryBody() {
+  const compare = summary.mode === 'compare', isChosen = id => compare ? summary.compareCategories.includes(id) : summary.trendCategory === id;
+  $('summaryBody').innerHTML = `
+    <div class="yearRow"><button id="yearPrev" aria-label="Previous year">‹</button><b id="yearLabel">${summary.year}</b><button id="yearNext" aria-label="Next year">›</button></div>
+    <div class="muted small">${compare ? 'Categories to compare' : 'Category'}</div>
+    <div class="chips">${expenseCategories().map(c => `<button class="chip ${isChosen(c.id) ? 'on' : ''}" data-cat="${c.id}">${icon(c.icon, 16)}${escapeHtml(c.name)}</button>`).join('')}</div>
+    ${compare ? `<div class="muted small">Months to compare</div><div class="monthGrid">${MONTH_SHORT.map((m, i) =>
+      `<button class="chip ${summary.compareMonths.includes(i) ? 'on' : ''}" data-month="${i}"><i class="monthDot" style="background:${MONTH_COLORS[i]}"></i>${m}</button>`).join('')}</div>` : ''}
+    <div class="glass chartCard"><div class="chartReadout muted" id="chartReadout"></div><div class="chartScroll"><div id="summaryChart" class="chart"></div></div></div>`;
+  const body = $('summaryBody');
+  const changeYear = delta => { summary.year += delta; $('yearLabel').textContent = summary.year; playAnimation($('yearLabel'), [{ opacity:0, transform:`translateY(${delta * 10}px)` }, { opacity:1, transform:'none' }], { duration:260, easing:'cubic-bezier(.2,.8,.2,1)' }); drawChart(); };
+  $('yearPrev').onclick = () => changeYear(-1); $('yearNext').onclick = () => changeYear(1);
+  body.querySelectorAll('[data-cat]').forEach(chip => chip.onclick = () => {
+    const id = chip.dataset.cat;
+    if (!compare) summary.trendCategory = id;                                                  // trend: exactly one category
+    else if (!summary.compareCategories.includes(id)) summary.compareCategories.push(id);      // compare: toggle, but keep at least one
+    else if (summary.compareCategories.length > 1) summary.compareCategories = summary.compareCategories.filter(x => x !== id);
+    body.querySelectorAll('[data-cat]').forEach(c => c.classList.toggle('on', isChosen(c.dataset.cat))); drawChart();
+  });
+  body.querySelectorAll('[data-month]').forEach(chip => chip.onclick = () => {
+    const month = +chip.dataset.month;
+    if (!summary.compareMonths.includes(month)) summary.compareMonths.push(month);
+    else if (summary.compareMonths.length > 1) summary.compareMonths = summary.compareMonths.filter(m => m !== month);
+    body.querySelectorAll('[data-month]').forEach(c => c.classList.toggle('on', summary.compareMonths.includes(+c.dataset.month))); drawChart();
+  });
+  drawChart();
+}
+/** Draws the chart, then switches on the "in" class one frame later so every element animates from its starting state. */
+function drawChart() {
+  const chart = $('summaryChart'), { svg, readout } = summary.mode === 'trend' ? trendChart() : compareChart(), token = chart._drawToken = (chart._drawToken || 0) + 1;
+  chart.classList.remove('in'); chart.innerHTML = svg; $('chartReadout').textContent = readout;
+  chart.querySelectorAll('[data-tip]').forEach(el => el.addEventListener('click', () => { $('chartReadout').textContent = el.dataset.tip; }));   // tap a point or bar to read its value
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (chart._drawToken === token) chart.classList.add('in'); }));
+}
+const emptyChart = text => ({ svg:`<div class="empty muted" style="padding:50px 12px">${text}</div>`, readout:'' });
+const axisAndGrid = (W, L, R, T, plotH, max) => [0, 1, 2, 3, 4].map(k => {
+  const value = max * k / 4, y = T + plotH * (1 - value / max);
+  return `<line class="gridLine" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="axisText" x="${L - 6}" y="${y + 3}" text-anchor="end">${compactNumber.format(value)}</text>`;
+}).join('');
+
+/** Trend: one category, money per month of the year, as a smooth line that draws itself left to right. */
+function trendChart() {
+  const category = state.categories.find(c => c.id === summary.trendCategory); if (!category) return emptyChart('Add an expense category to see its trend.');
+  const values = yearlyExpense(category.id), peak = Math.max(...values), total = values.reduce((a, b) => a + b, 0);
+  if (!(peak > 0)) return emptyChart(`No ${escapeHtml(category.name)} spending in ${summary.year}.`);
+  const W = 340, H = 230, L = 44, R = 12, T = 14, B = 26, plotW = W - L - R, plotH = H - T - B, max = niceMax(peak);
+  const x = i => L + plotW * i / 11, y = v => T + plotH * (1 - v / max);
+  const line = values.map((v, i) => i === 0 ? `M ${x(0)} ${y(v)}` : `C ${(x(i - 1) + x(i)) / 2} ${y(values[i - 1])}, ${(x(i - 1) + x(i)) / 2} ${y(v)}, ${x(i)} ${y(v)}`).join(' ');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${escapeHtml(category.name)} spending by month in ${summary.year}">
+    <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.4"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>
+      <clipPath id="reveal"><rect class="revealRect" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+    ${axisAndGrid(W, L, R, T, plotH, max)}
+    ${MONTH_SHORT.map((m, i) => `<text class="axisText" x="${x(i)}" y="${H - 8}" text-anchor="middle">${m}</text>`).join('')}
+    <path class="trendArea" clip-path="url(#reveal)" d="${line} L ${x(11)} ${y(0)} L ${x(0)} ${y(0)} Z"/>
+    <path class="trendLine" pathLength="1" d="${line}"/>
+    ${values.map((v, i) => `<circle class="trendDot" cx="${x(i)}" cy="${y(v)}" r="4" style="--delay:${250 + i * 85}ms"/>`).join('')}
+    ${values.map((v, i) => `<rect class="hit" x="${x(i) - plotW / 22}" y="${T}" width="${plotW / 11}" height="${plotH}" data-tip="${MONTH_SHORT[i]} ${summary.year} · ${formatMoney(v)}"/>`).join('')}</svg>`;
+  return { svg, readout:`${summary.year} total ${formatMoney(total)} · peak ${MONTH_SHORT[values.indexOf(peak)]} ${formatMoney(peak)}` };
+}
+
+/** Compare: chosen categories side by side, one coloured bar per chosen month; bars grow up from the baseline. */
+function compareChart() {
+  const categories = summary.compareCategories.map(id => state.categories.find(c => c.id === id)).filter(Boolean), months = [...summary.compareMonths].sort((a, b) => a - b);
+  const data = categories.map(c => months.map(m => monthlyExpense(c.id, m))), peak = Math.max(0, ...data.flat());
+  if (!(peak > 0)) return emptyChart('No spending in the chosen categories and months.');
+  const groupW = Math.max(56, months.length * 22 + 22), L = 44, R = 12, T = 18, B = 34, H = 240, W = L + R + groupW * categories.length, plotH = H - T - B, max = niceMax(peak);
+  const y = v => T + plotH * (1 - v / max), barW = Math.min(28, (groupW - 18) / months.length), gap = 4, usedW = months.length * barW + (months.length - 1) * gap, showValues = categories.length * months.length <= 9;
+  const groups = categories.map((c, ci) => {
+    const start = L + groupW * ci + (groupW - usedW) / 2;
+    const bars = months.map((m, mi) => {
+      const v = data[ci][mi], bx = start + mi * (barW + gap), delay = ci * 90 + mi * 60;
+      return `<rect class="chartBar" x="${bx}" y="${y(v)}" width="${barW}" height="${y(0) - y(v)}" rx="5" style="fill:${MONTH_COLORS[m]};--delay:${delay}ms" data-tip="${escapeHtml(c.name)} · ${MONTH_SHORT[m]} ${summary.year} · ${formatMoney(v)}"/>` +
+        (showValues && v > 0 ? `<text class="valText" x="${bx + barW / 2}" y="${y(v) - 5}" text-anchor="middle" style="--delay:${delay}ms">${compactNumber.format(v)}</text>` : '');
+    }).join('');
+    const name = c.name.length > 9 ? c.name.slice(0, 8) + '…' : c.name;
+    return bars + `<text class="axisText" x="${L + groupW * ci + groupW / 2}" y="${H - 12}" text-anchor="middle">${escapeHtml(name)}</text>`;
+  }).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:${W > 340 ? W + 'px' : '100%'}" role="img" aria-label="Spending comparison">${axisAndGrid(W, L, R, T, plotH, max)}${groups}</svg>`;
+  return { svg, readout:`Total ${formatMoney(data.flat().reduce((a, b) => a + b, 0))} · ${categories.length} categories × ${months.length} months` };
+}
+
 /* ---------- 6. STARTUP: tabs, swiping, month toggle ---------- */
 const TABS = [['list','Records'], ['wallet','Wallets'], ['chart','Analytics']];
-$('menuButton').innerHTML = icon('menu');
+$('menuButton').innerHTML = icon('menu'); $('summaryButton').innerHTML = icon('trend'); $('summaryButton').onclick = openSummary;
 $('tabBar').innerHTML = '<i id="tabIndicator"></i>' + TABS.map(([i, label], n) => `<button data-tab="${n}">${icon(i)}<span>${label}</span></button>`).join('');
 
 function setActiveTab(index) {
   activeTab = index; updateFab(index);
   document.querySelectorAll('#tabBar button').forEach((b, n) => b.classList.toggle('active', n === index));
   $('monthSwitch').style.opacity = index === 1 ? 0 : 1; $('monthSwitch').style.pointerEvents = index === 1 ? 'none' : 'auto';   // wallets are not month-based
+  $('summaryButton').classList.toggle('away', index !== 2);   // the summary button belongs to Analytics only
   playTabAnimation(index);   // start counting as soon as the new tab takes over
 }
 /** Plays the number / chart animation of a tab. */
@@ -486,24 +626,37 @@ function updateFab(index) {
   fab.dataset.mode = mode; fab.innerHTML = icon('plus', 20) + (mode === 'log' ? 'Add log' : 'Add account'); fab.onclick = mode === 'log' ? () => openComposer() : openAddAccountSheet;
   fab.classList.remove('flip'); void fab.offsetWidth; fab.classList.add('flip');
 }
-// While swiping: slide the tab indicator and drift the glows (direct transforms, one update per frame; nothing else is touched)
+// ---- Tab movement: the capsule and the glows are driven from the page position, so they always stay in step ----
 const glowElements = [...document.querySelectorAll('.glow')];
-let scrollUpdateQueued = false, navigationTarget = null;   // navigationTarget: the tab a tap on the tab bar is travelling to
-$('pages').addEventListener('touchstart', () => navigationTarget = null, { passive:true });
+let scrollUpdateQueued = false, navigationTarget = null, tabAnimationFrame = 0;   // navigationTarget: the tab a tap on the tab bar is travelling to
+function moveIndicator(progress) {                                              // progress: 0 → 2 across the three tabs
+  $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
+  glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
+}
+$('pages').addEventListener('touchstart', () => {                               // a finger on the pages cancels any tap-animation
+  cancelAnimationFrame(tabAnimationFrame); $('pages').style.scrollSnapType = ''; navigationTarget = null; }, { passive:true });
 $('pages').addEventListener('scroll', () => {
   if (scrollUpdateQueued) return; scrollUpdateQueued = true;
   requestAnimationFrame(() => {
     scrollUpdateQueued = false;
-    const progress = $('pages').scrollLeft / $('pages').clientWidth;          // 0 → 2 across the three tabs
-    $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
-    glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
+    const progress = $('pages').scrollLeft / $('pages').clientWidth; moveIndicator(progress);
     const index = Math.round(progress);
     // When travelling by tap, ignore the tabs passed on the way (no wasted count-ups)
     if (index !== activeTab && (navigationTarget === null || index === navigationTarget)) { navigationTarget = null; setActiveTab(index); }
   });
 }, { passive:true });
-document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () => {
-  navigationTarget = +b.dataset.tab; $('pages').scrollTo({ left: b.dataset.tab * $('pages').clientWidth, behavior:'smooth' }); });
+/** Tap on the tab bar: glide to the tab with one ease-out curve, moving page and capsule together on every frame. */
+function goToTab(index) {
+  const pages = $('pages'), from = pages.scrollLeft, to = index * pages.clientWidth, start = performance.now(), duration = 480;
+  cancelAnimationFrame(tabAnimationFrame); navigationTarget = index; pages.style.scrollSnapType = 'none';   // snapping would fight the animation
+  const step = now => {
+    const t = Math.min((now - start) / duration, 1), eased = 1 - Math.pow(1 - t, 4);                          // ease-out quart
+    pages.scrollLeft = from + (to - from) * eased; moveIndicator(pages.scrollLeft / pages.clientWidth);
+    if (t < 1) tabAnimationFrame = requestAnimationFrame(step); else { pages.style.scrollSnapType = ''; navigationTarget = null; }
+  };
+  tabAnimationFrame = requestAnimationFrame(step);
+}
+document.querySelectorAll('#tabBar button').forEach(b => b.onclick = () => goToTab(+b.dataset.tab));
 
 /** Changing month: the page slides out, redraws with the new month, then slides back in from the other side. */
 const shiftMonth = delta => {
