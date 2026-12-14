@@ -1,5 +1,5 @@
 /* ---------- Theme tokens (dark is default, light overrides below) ---------- */
-:root{--bg:#000;--text:#F4F6FB;--muted:rgba(244,246,251,.66);--accent:#E6EAF2;--income:#E6EAF2;--expense:#11c70e;
+:root{--bg:#000;--text:#F4F6FB;--muted:rgba(244,246,251,.66);--accent:#E6EAF2;--income:#2bd922;--expense:#c11313;
   --glass-fill:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 45%,rgba(214,224,240,.08));
   --rim-top:rgba(255,255,255,.85);--rim-bottom:rgba(190,202,222,.55);--shadow:rgba(0,0,0,.55);--chip:rgba(255,255,255,.1)}
 [data-theme=light]{--bg:#E9EDF5;--text:#10141F;--muted:rgba(16,20,31,.62);--accent:#2B3A55;--income:#1F6F54;--expense:#C2410C;
