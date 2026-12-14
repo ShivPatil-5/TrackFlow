@@ -115,6 +115,8 @@ const logsInViewedMonth = () => {
   const creationOrder = new Map(state.logs.map((l, i) => [l.id, i]));
   return state.logs.filter(l => l.date.startsWith(viewedMonth)).sort((a, b) => b.date.localeCompare(a.date) || creationOrder.get(b.id) - creationOrder.get(a.id));
 };
+/** Font size for a big balance: long amounts shrink a little so they never overflow the card. */
+const bigNumberSize = text => text.length <= 10 ? 46 : text.length <= 12 ? 40 : 34;
 /** The labelled line that starts each day's group of logs, e.g. "Today · Sun, 13 Dec". */
 function dateMarkHtml(date) {
   const today = toLocalIso(new Date()).slice(0, 10), yesterday = toLocalIso(new Date(Date.now() - 864e5)).slice(0, 10);
@@ -133,9 +135,9 @@ function renderRecords() {
   $('pageRecords').innerHTML = `
     <div class="glass hero">
       <div class="muted">Remaining this month</div>
-      <div class="bigNumber" data-count="${income - expense}"></div>
-      <div class="muted flowRow">Income <b class="num income" data-count="${income}"></b></div>
-      <div class="muted flowRow">Expense <b class="num expense" data-count="${expense}"></b></div>
+      <div class="bigNumber" style="font-size:${bigNumberSize(formatMoney(income - expense))}px" data-count="${income - expense}"></div>
+      <div class="muted flowRow"><span>Income</span><b class="num income" data-count="${income}"></b></div>
+      <div class="muted flowRow"><span>Expense</span><b class="num expense" data-count="${expense}"></b></div>
     </div>
     ${logs.length ? logs.map((l, i) => { const mark = i === 0 || logs[i - 1].date !== l.date ? dateMarkHtml(l.date) : ''; const c = l.type === 'transfer' ? { name:'Transfer', icon:'swap' } : findCategory(l.categoryId); return mark + `
       <div class="glass row tappable" data-log="${l.id}"><div class="icon">${icon(c.icon)}</div>
@@ -155,7 +157,7 @@ function renderRecords() {
 function renderWallets() {
   const total = state.accounts.reduce((s, a) => s + a.balance, 0);
   $('pageWallets').innerHTML = `
-    <div class="glass hero"><div class="muted">Total across accounts</div><div class="bigNumber" data-count="${total}"></div></div>
+    <div class="glass hero"><div class="muted">Total across accounts</div><div class="bigNumber" style="font-size:${bigNumberSize(formatMoney(total))}px" data-count="${total}"></div></div>
     ${state.accounts.map(a => `
       <button class="glass row" data-account="${a.id}"><div class="icon">${icon(a.icon)}</div>
         <div class="grow">${a.name}<div class="num" style="font-size:19px;margin-top:2px" data-count="${a.balance}"></div></div>${icon('plus', 18)}</button>`).join('')}`;
@@ -176,10 +178,10 @@ function renderAnalytics() {
     offset += length; return arc; }).join('');
   $('pageAnalytics').innerHTML = total ? `
     <div class="glass donut"><div style="position:relative;width:160px;height:160px"><svg width="160" height="160" viewBox="0 0 160 160">${arcs}</svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="muted small">Spent</span><b class="num" data-count="${total}"></b></div></div></div>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="muted small">Spent</span><b class="num expense" data-count="${total}"></b></div></div></div>
     ${rows.map(([id, amount], i) => { const c = findCategory(id); return `
       <div class="row" style="padding:8px 4px"><div class="icon" style="width:36px;height:36px;color:${palette[i % 7]}">${icon(c.icon, 18)}</div>
-        <div class="grow">${c.name}<div class="bar"><i style="background:${palette[i % 7]}" data-width="${amount / total * 100}"></i></div></div><span class="num" data-count="${amount}"></span></div>`; }).join('')}`
+        <div class="grow">${c.name}<div class="bar"><i style="background:${palette[i % 7]}" data-width="${amount / total * 100}"></i></div></div><span class="num expense" data-count="${amount}"></span></div>`; }).join('')}`
     : '<div class="empty muted">No expenses this month to analyse.</div>';
   zeroCounters($('pageAnalytics'));
 }
@@ -283,6 +285,7 @@ function openComposer(existingLog) {   // pass a log to edit it; leave empty to 
   const refresh = () => {
     const isTransfer = draft.type === 'transfer', category = state.categories.find(c => c.id === draft.categoryId);
     composer.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.value === draft.type));
+    composer.dataset.type = draft.type;                                       // lets the CSS colour the pill and amount (green income, red expense)
     $('typeSeg').style.setProperty('--idx', ['income', 'expense', 'transfer'].indexOf(draft.type));   // slides the highlight pill
     $('leftLabel').textContent = isTransfer ? 'From' : 'Account'; $('rightLabel').textContent = isTransfer ? 'To' : 'Category';
     $('leftPick').innerHTML = icon('wallet', 20) + accountName(draft.accountId);
@@ -613,10 +616,13 @@ function drawChart() {
   requestAnimationFrame(() => requestAnimationFrame(() => { if (chart._drawToken === token) chart.classList.add('in'); }));
 }
 const emptyChart = text => ({ svg:`<div class="empty muted" style="padding:50px 12px">${text}</div>`, readout:'' });
-const axisAndGrid = (W, L, R, T, plotH, max) => [0, 1, 2, 3, 4].map(k => {
-  const value = max * k / 4, y = T + plotH * (1 - value / max);
-  return `<line class="gridLine" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="axisText" x="${L - 6}" y="${y + 3}" text-anchor="end">${compactNumber.format(value)}</text>`;
-}).join('');
+const axisAndGrid = (W, L, R, T, plotH, max) => {
+  const steps = max / Math.pow(10, Math.floor(Math.log10(max))) === 5 ? 5 : 4;          // 5K axis -> 1K steps; 1K / 2K axes -> quarter steps (no odd values like 3.8K)
+  return Array.from({ length:steps + 1 }, (_, k) => {
+    const value = max * k / steps, y = T + plotH * (1 - value / max);
+    return `<line class="gridLine" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="axisText" x="${L - 6}" y="${y + 3}" text-anchor="end">${compactNumber.format(value)}</text>`;
+  }).join('');
+};
 
 /** Trend: one category, money per month of the year, as a smooth line that draws itself left to right. */
 function trendChart() {
@@ -626,8 +632,8 @@ function trendChart() {
   const W = 340, H = 230, L = 44, R = 12, T = 14, B = 26, plotW = W - L - R, plotH = H - T - B, max = niceMax(peak);
   const x = i => L + plotW * i / 11, y = v => T + plotH * (1 - v / max);
   const line = values.map((v, i) => i === 0 ? `M ${x(0)} ${y(v)}` : `C ${(x(i - 1) + x(i)) / 2} ${y(values[i - 1])}, ${(x(i - 1) + x(i)) / 2} ${y(v)}, ${x(i)} ${y(v)}`).join(' ');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${escapeHtml(category.name)} spending by month in ${summary.year}">
-    <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.4"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="--trend:${category.type === 'income' ? 'var(--income)' : 'var(--expense)'}" role="img" aria-label="${escapeHtml(category.name)} by month in ${summary.year}">
+    <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--trend);stop-opacity:.4"/><stop offset="1" style="stop-color:var(--trend);stop-opacity:0"/></linearGradient>
       <clipPath id="reveal"><rect class="revealRect" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
     ${axisAndGrid(W, L, R, T, plotH, max)}
     ${MONTH_SHORT.map((m, i) => `<text class="axisText" x="${x(i)}" y="${H - 8}" text-anchor="middle">${m}</text>`).join('')}
@@ -643,7 +649,8 @@ function compareChart() {
   const categories = summary.compareCategories.map(id => state.categories.find(c => c.id === id)).filter(Boolean), months = [...summary.compareMonths].sort((a, b) => a - b);
   const data = categories.map(c => months.map(m => monthlyExpense(c.id, m))), peak = Math.max(0, ...data.flat());
   if (!(peak > 0)) return emptyChart('Nothing logged for the chosen categories and months.');
-  const groupW = Math.max(56, months.length * 22 + 22), L = 44, R = 12, T = 18, B = 34, H = 240, W = L + R + groupW * categories.length, plotH = H - T - B, max = niceMax(peak);
+    // groups share the full 340 width when there are few of them
+  const L = 44, R = 12, T = 18, B = 34, H = 240, groupW = Math.max(56, months.length * 22 + 22, (340 - L - R) / categories.length), W = L + R + groupW * categories.length, plotH = H - T - B, max = niceMax(peak);
   const y = v => T + plotH * (1 - v / max), barW = Math.min(28, (groupW - 18) / months.length), gap = 4, usedW = months.length * barW + (months.length - 1) * gap, showValues = categories.length * months.length <= 9;
   const groups = categories.map((c, ci) => {
     const start = L + groupW * ci + (groupW - usedW) / 2;
