@@ -163,7 +163,7 @@ html,body{transition:background-color .35s,color .35s}
 
 /* ---------- v5: refinement ---------- */
 .row{content-visibility:visible}                 /* skipping row rendering caused pop-in while scrolling */
-#composer{will-change:transform}
+
 #monthSwitch{transition:opacity .3s}
 @keyframes fabIn{from{opacity:0;transform:scale(.9)}}
 .fab.flip{animation:fabIn .35s cubic-bezier(.2,.8,.2,1)}
@@ -194,20 +194,20 @@ html,body{transition:background-color .35s,color .35s}
   box-shadow:inset 0 1.5px 0 var(--rim-top),inset 0 -1.5px 0 var(--rim-bottom),inset 4px 5px 12px -6px rgba(150,200,255,.38),inset -4px -5px 12px -6px rgba(255,180,130,.3),inset 0 0 0 .5px rgba(255,255,255,.22),0 14px 34px var(--shadow)}
 [data-theme=light] .glass:not(.sheet){box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.42),inset 4px 5px 14px -6px rgba(110,160,255,.45),inset -4px -5px 14px -6px rgba(255,160,120,.4),inset 0 0 26px rgba(255,255,255,.5),0 16px 38px rgba(70,90,140,.22)}
 /* Real refraction on the floating bars: the displacement filter bends the content scrolling behind them */
-#tabBar,#monthSwitch,#menuButton,#fab,#summaryButton{backdrop-filter:url(#liquidGlass) blur(1px) saturate(190%) brightness(1.12) contrast(1.05);-webkit-backdrop-filter:url(#liquidGlass) blur(1px) saturate(190%) brightness(1.12) contrast(1.05)}
+#tabBar,#monthSwitch,#menuButton,#fab,#summaryButton{backdrop-filter:url(#liquidGlass) blur(1px) saturate(170%);-webkit-backdrop-filter:url(#liquidGlass) blur(1px) saturate(170%)}
 
 /* ---------- v8: edit title, tappable rows, dot grid (gives the glass something to bend) ---------- */
 .composerTitle{align-self:center;font-weight:600;letter-spacing:.4px}
 .row.tappable{cursor:pointer}
-body{background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1.2px);background-size:22px 22px;background-attachment:fixed}
-[data-theme=light] body{background-image:radial-gradient(rgba(40,55,95,.16) 1px,transparent 1.2px)}
+
+
 
 /* ---------- v9: summary panel, chart, liquid rim ---------- */
 :root{--grid:rgba(255,255,255,.1)}[data-theme=light]{--grid:rgba(16,20,31,.12)}
 .segPill{width:calc((100% - 8px) / var(--segs,3))}
 #summaryButton{transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1)}
 #summaryButton.away{opacity:0;pointer-events:none;transform:scale(.8)}
-#summary{position:fixed;inset:0;z-index:12;background:var(--aurora),var(--bg);display:flex;flex-direction:column;gap:12px;pointer-events:none;will-change:transform;
+#summary{position:fixed;inset:0;z-index:12;background:var(--aurora),var(--bg);display:flex;flex-direction:column;gap:12px;pointer-events:none;
   padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px);transform:translate3d(0,100%,0);transition:transform .5s cubic-bezier(.32,.72,0,1),background-color .35s}
 #summary.open{transform:none;pointer-events:auto}
 #summary.open>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 35ms + 150ms)}
@@ -229,7 +229,33 @@ body{background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1.2
 .chart.in .trendDot{transform:scale(1);transition:transform .5s cubic-bezier(.3,1.7,.5,1) var(--delay)}
 .chart.in .chartBar{transform:scaleY(1);transition:transform 1s cubic-bezier(.2,.9,.25,1) var(--delay)}
 .chart.in .valText{opacity:1;transition:opacity .5s calc(var(--delay) + .7s)}
-/* Iridescent rim on the floating liquid-glass pieces: a gradient ring (white / warm / cool), like light leaving the edge of a glass lens */
-#tabBar::after,#monthSwitch::after,#menuButton::after,#fab::after,#summaryButton::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
-  background:conic-gradient(from 200deg,rgba(255,255,255,.95),rgba(255,255,255,.08) 22%,rgba(255,170,110,.55) 45%,rgba(255,255,255,.1) 60%,rgba(120,180,255,.7) 80%,rgba(255,255,255,.95));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+
+/* ---------- v10: performance ---------- */
+/* dot grid as one fixed layer (a fixed body background repaints while scrolling) */
+html::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1.2px);background-size:22px 22px}
+[data-theme=light]::before{background-image:radial-gradient(rgba(40,55,95,.16) 1px,transparent 1.2px)}
+.glow{will-change:auto}
+/* cheaper shadows on list rows (many large soft shadows are slow to paint) and a cheap tinted rim on the floating bars instead of a masked gradient ring */
+.page .glass.row{box-shadow:inset 0 1.5px 0 var(--rim-top),inset 0 -1.5px 0 var(--rim-bottom),inset 3px 4px 10px -6px rgba(150,200,255,.3),inset -3px -4px 10px -6px rgba(255,180,130,.25),0 6px 14px var(--shadow)}
+[data-theme=light] .page .glass.row{box-shadow:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 rgba(96,116,160,.4),inset 3px 4px 10px -6px rgba(110,160,255,.4),0 6px 14px rgba(70,90,140,.16)}
+#tabBar,#monthSwitch,#menuButton,#fab,#summaryButton{box-shadow:inset 1.5px 1.5px 1px -.5px rgba(170,215,255,.85),inset -1.5px -1.5px 1px -.5px rgba(255,190,130,.75),inset 0 1.5px 0 var(--rim-top),inset 0 0 14px rgba(255,255,255,.08),0 10px 24px var(--shadow)}
+/* "Light" glass setting: plain blur, no refraction filter */
+html.glass-light #tabBar,html.glass-light #monthSwitch,html.glass-light #menuButton,html.glass-light #fab,html.glass-light #summaryButton{backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%)}
+
+/* ---------- v10: app-styled dropdown ---------- */
+.dropdownButton{display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;border-radius:22px;text-align:left;margin-bottom:12px}
+.dropdownButton .label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dropdownButton .caret{display:flex;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.dropdownButton.opened .caret{transform:rotate(180deg)}
+#summaryBody .dropdownButton{margin-bottom:0}
+.dropdownScrim{position:fixed;inset:0;z-index:40}
+.dropdown{position:fixed;z-index:41;overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:22px;background:var(--aurora),var(--sheet-bg);border:1px solid var(--border);
+  box-shadow:inset 0 1.5px 0 var(--rim-top),inset 4px 5px 12px -7px rgba(150,200,255,.3),0 18px 40px var(--shadow);
+  opacity:0;transform:translate3d(0,-8px,0) scale(.97);transform-origin:top center;transition:opacity .22s,transform .32s cubic-bezier(.2,.8,.2,1)}
+.dropdown.above{transform-origin:bottom center;transform:translate3d(0,8px,0) scale(.97)}
+.dropdown.open{opacity:1;transform:none}
+.ddGroup{padding:10px 12px 4px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+.ddRow{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;cursor:pointer;transition:background .2s}
+.ddRow:active{background:var(--chip)}.ddRow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ddRow.on{background:var(--chip)}
+.ddCheck{display:flex;opacity:0;transform:scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1);color:var(--accent)}.ddRow.on .ddCheck{opacity:1;transform:none}
+.ddAll{font-weight:600}
+.ddRemove{width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none}.ddRemove:active{background:var(--chip)}

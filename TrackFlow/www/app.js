@@ -11,19 +11,11 @@ function installLiquidGlassFilter() {
     [[0, 255], [.16, 128], [.84, 128], [1, 0]].map(([offset, v]) => `<stop offset='${offset}' stop-color='rgb(${channel === 'r' ? v + ',0,0' : '0,' + v + ',0'})'/>`).join('') + '</linearGradient>';
   const map = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs>${gradient('h', 1, 0, 'r')}${gradient('v', 0, 1, 'g')}</defs>` +
     `<rect width='100' height='100' fill='url(#h)'/><rect width='100' height='100' fill='url(#v)' style='mix-blend-mode:screen'/></svg>`;   // red = sideways push, green = up/down push
-  const disperse = (name, scale, matrix) =>       // displace the backdrop, then keep only one colour channel of the result
-    `<feDisplacementMap in="SourceGraphic" in2="combinedMap" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="shifted${name}"/>` +
-    `<feColorMatrix in="shifted${name}" type="matrix" values="${matrix}" result="disp${name}"/>`;
-  // Filter chain: edge-lens map + soft turbulence noise -> combined displacement map -> pushes the pixels behind the element
+  // One displacement pass only: this filter re-runs whenever anything moves behind a floating bar, so it must stay cheap
   const holder = document.createElement('div');
   holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="liquidGlass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">` +
-    `<feImage href="data:image/svg+xml,${encodeURIComponent(map)}" preserveAspectRatio="none" result="edgeMap"/>` +                                   // 1. lens-shaped map (strong at the edges)
-    `<feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="noise"/>` +                                           // 2. organic ripple noise
-    `<feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" result="noiseOpaque"/>` +                              //    (force full opacity so it can be used as a map)
-    `<feGaussianBlur in="noiseOpaque" stdDeviation="2" result="noiseSoft"/>` +                                                                           //    (smooth it so the bending is liquid, not grainy)
-    `<feComposite in="edgeMap" in2="noiseSoft" operator="arithmetic" k1="0" k2="0.68" k3="0.32" k4="0" result="combinedMap"/>` +                         // 3. mix the two maps (middle grey = no movement is preserved)
-    disperse('R', 30, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0') + disperse('G', 38, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0') + disperse('B', 46, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0') +   // 4. bend each colour channel by a slightly different amount...
-    `<feBlend in="dispR" in2="dispG" mode="screen" result="rg"/><feBlend in="rg" in2="dispB" mode="screen"/></filter></svg>`;                           // 5. ...and add them back together: rainbow fringes at the edges
+    `<feImage href="data:image/svg+xml,${encodeURIComponent(map)}" preserveAspectRatio="none" result="edgeMap"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="edgeMap" scale="28" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
   document.body.appendChild(holder.firstChild);
 }
 
@@ -31,7 +23,7 @@ function installLiquidGlassFilter() {
 const ICON_PATHS = {
   menu:'M4 7h16M4 12h16M4 17h10', list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   wallet:'M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h2', chart:'M5 20V10M12 20V4M19 20v-7',
-  plus:'M12 5v14M5 12h14', trend:'M3 17l6-6 4 4 8-9M15 6h6v6', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  plus:'M12 5v14M5 12h14', chevron:'M6 9l6 6 6-6', trend:'M3 17l6-6 4 4 8-9M15 6h6v6', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   coffee:'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3', game:'M6 9h12a3 3 0 0 1 3 3v3a2 2 0 0 1-3.5 1.3L16 15H8l-1.5 1.3A2 2 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v2M7 12h2M16 11.5h.01M18 12.5h.01',
   music:'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', shirt:'M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z',
   wifi:'M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5h.01', fuel:'M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5',
@@ -59,7 +51,7 @@ const PICKABLE_ICONS = ['food','coffee','drink','cart','bag','shirt','home','bol
 const STORAGE_KEY = 'trackflow.v1';
 const CURRENCIES = ['INR','USD','EUR','GBP','JPY','AED'];
 const defaultState = () => ({
-  settings: { currency: 'INR', theme: 'dark', decimals: 2 },
+  settings: { currency: 'INR', theme: 'dark', decimals: 2, glass: 'liquid' },
   categories: [
     { id:'food', name:'Food', icon:'food', type:'expense' }, { id:'transport', name:'Transport', icon:'car', type:'expense' },
     { id:'rent', name:'Rent', icon:'home', type:'expense' }, { id:'shopping', name:'Shopping', icon:'bag', type:'expense' },
@@ -205,7 +197,7 @@ function playAnalyticsAnimation() {
 function renderAll() {
   ensureCategoryColors();
   $('monthLabel').textContent = monthTitle();
-  document.documentElement.dataset.theme = state.settings.theme;
+  document.documentElement.dataset.theme = state.settings.theme; document.documentElement.classList.toggle('glass-light', state.settings.glass === 'light');
   renderRecords(); renderWallets(); renderAnalytics();
   if (activeTab === 2) playAnalyticsAnimation();
 }
@@ -239,7 +231,7 @@ function enableSwipeToClose(sheet) {
     if (offset > 120 || velocity > 0.6) closeSheet();
   });
 }
-const closeSheet = () => $('overlay').classList.remove('open');
+const closeSheet = () => { closeDropdown(); $('overlay').classList.remove('open'); };
 $('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeSheet(); });
 /** Marks one button of a group as selected and returns its value. */
 function bindChoice(root, selector, onPick) {
@@ -440,28 +432,92 @@ function openAddAccountSheet() {
   });
 }
 
+/* ----- Dropdown: an app-styled replacement for <select> (currency, category management, Summary pickers) ----- */
+let activeDropdown = null;
+function closeDropdown() {
+  if (!activeDropdown) return;
+  const { menu, scrim, anchor } = activeDropdown; activeDropdown = null;
+  anchor.classList.remove('opened'); menu.classList.remove('open'); scrim.remove(); setTimeout(() => menu.remove(), 260);
+}
+/**
+ * options: [{ id, label, icon, group }]     selected: ids that start ticked     multiple: allow ticking several
+ * allToggle: adds a "Select all" row (multiple only)     onChange(ids): called after every tap
+ * onRemove(id): when given, each row shows a × that removes it (used to manage categories) instead of ticking
+ */
+function openDropdown(anchor, { options, selected = [], multiple = false, allToggle = false, onChange, onRemove }) {
+  closeDropdown();
+  const chosen = new Set(selected), rect = anchor.getBoundingClientRect();
+  const roomBelow = innerHeight - rect.bottom - 16, openUp = roomBelow < 220 && rect.top > roomBelow;           // flip upwards when there is no room below
+  const scrim = document.createElement('div'), menu = document.createElement('div');
+  scrim.className = 'dropdownScrim'; menu.className = 'dropdown' + (openUp ? ' above' : '');
+  Object.assign(menu.style, { left:rect.left + 'px', width:rect.width + 'px', maxHeight:Math.min(340, (openUp ? rect.top : roomBelow) - 8) + 'px' });
+  if (openUp) menu.style.bottom = (innerHeight - rect.top + 8) + 'px'; else menu.style.top = (rect.bottom + 8) + 'px';
+  const rowHtml = o => `<div class="ddRow ${chosen.has(o.id) ? 'on' : ''}" data-id="${o.id}">${icon(o.icon || 'tag', 18)}<span>${escapeHtml(o.label)}</span>` +
+    (onRemove ? `<button class="ddRemove" data-remove="${o.id}" aria-label="Remove ${escapeHtml(o.label)}">${icon('close', 16)}</button>` : `<i class="ddCheck">${icon('check', 16)}</i>`) + '</div>';
+  const groups = [...new Set(options.map(o => o.group || ''))];
+  menu.innerHTML = (allToggle ? `<div class="ddRow ddAll"><span>Select all</span><i class="ddCheck">${icon('check', 16)}</i></div>` : '') +
+    groups.map(g => (g ? `<div class="ddGroup">${g}</div>` : '') + options.filter(o => (o.group || '') === g).map(rowHtml).join('')).join('');
+  const syncRows = () => {                                                       // update ticks in place (no redraw, so the animation stays smooth)
+    menu.querySelectorAll('[data-id]').forEach(r => r.classList.toggle('on', chosen.has(r.dataset.id)));
+    const all = menu.querySelector('.ddAll'); if (all) all.classList.toggle('on', options.every(o => chosen.has(o.id)));
+  };
+  syncRows();
+  menu.addEventListener('click', e => {
+    const removeButton = e.target.closest('[data-remove]');
+    if (removeButton) {                                                          // collapse the row, then tell the owner
+      const rowEl = removeButton.closest('.ddRow'), height = rowEl.offsetHeight; rowEl.style.overflow = 'hidden';
+      playAnimation(rowEl, [{ opacity:1, height:height + 'px' }, { opacity:0, height:'0px', paddingTop:'0px', paddingBottom:'0px' }], { duration:240, easing:'ease-in' }).then(() => rowEl.remove());
+      onRemove(removeButton.dataset.remove); return;
+    }
+    if (onRemove) return;
+    if (e.target.closest('.ddAll')) {                                            // all on -> keep just the first; otherwise all on
+      const allOn = options.every(o => chosen.has(o.id)); chosen.clear(); (allOn ? options.slice(0, 1) : options).forEach(o => chosen.add(o.id));
+      syncRows(); onChange([...chosen]); return;
+    }
+    const rowEl = e.target.closest('[data-id]'); if (!rowEl) return; const id = rowEl.dataset.id;
+    if (!multiple) { chosen.clear(); chosen.add(id); syncRows(); onChange([id]); setTimeout(closeDropdown, 160); return; }
+    if (chosen.has(id)) { if (chosen.size > 1) chosen.delete(id); } else chosen.add(id);   // keep at least one ticked
+    syncRows(); onChange([...chosen]);
+  });
+  scrim.onclick = closeDropdown;
+  document.body.append(scrim, menu); activeDropdown = { menu, scrim, anchor }; anchor.classList.add('opened');
+  requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add('open')));
+}
+/** Inner HTML of a dropdown button: optional icon, label, optional small hint, and the caret. */
+const dropdownLabel = (iconName, text, hint = '') => `${iconName ? icon(iconName, 20) : ''}<span class="label">${escapeHtml(text)}</span>${hint ? `<span class="muted small">${hint}</span>` : ''}<span class="caret">${icon('chevron', 18)}</span>`;
+/** Every category (default + custom) as dropdown options: expense first, then income. */
+const categoryOptions = () => [...state.categories].sort((a, b) => (a.type === b.type ? 0 : a.type === 'expense' ? -1 : 1))
+  .map(c => ({ id:c.id, label:c.name, icon:c.icon, group:c.type === 'expense' ? 'Expense' : 'Income' }));
+const CURRENCY_NAMES = { INR:'Indian Rupee', USD:'US Dollar', EUR:'Euro', GBP:'British Pound', JPY:'Japanese Yen', AED:'UAE Dirham' };
+
 function openMenuSheet() {
   let newType = 'expense', newIcon = PICKABLE_ICONS[0];
   const option = (value, label, current) => `<button data-value="${value}" class="${String(value) === String(current) ? 'on' : ''}">${label}</button>`;
   openSheet(`<h3>Settings</h3>
-    <div class="muted small">Currency</div><select id="currencySelect" class="field">${CURRENCIES.map(c => `<option ${c === state.settings.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
-    <div class="muted small">Appearance</div><div class="seg" id="themeSeg">${option('dark','Dark',state.settings.theme)}${option('light','Light',state.settings.theme)}</div>
-    <div class="muted small">Decimal places</div><div class="seg" id="decimalSeg">${[0,1,2,3].map(n => option(n, n, state.settings.decimals)).join('')}</div>
-    <div class="muted small" style="margin-bottom:8px">Categories (tap × to remove)</div>
-    <div class="chips">${state.categories.map(c => `<span class="chip">${icon(c.icon, 16)}${c.name}<button data-remove-category="${c.id}" aria-label="Remove ${c.name}">×</button></span>`).join('')}</div>
+    <div class="muted small">Currency</div><button id="currencyDropdown" class="glass dropdownButton"></button>
+    <div class="muted small">Appearance</div><div class="seg" id="themeSeg">${option('dark', 'Dark', state.settings.theme)}${option('light', 'Light', state.settings.theme)}</div>
+    <div class="muted small">Glass effect</div><div class="seg" id="glassSeg">${option('liquid', 'Liquid', state.settings.glass || 'liquid')}${option('light', 'Light (faster)', state.settings.glass || 'liquid')}</div>
+    <div class="muted small">Decimal places</div><div class="seg" id="decimalSeg">${[0, 1, 2, 3].map(n => option(n, n, state.settings.decimals)).join('')}</div>
+    <div class="muted small">Categories</div><button id="categoryDropdown" class="glass dropdownButton"></button>
     <div class="muted small" style="margin-bottom:8px">New custom category</div>
     <input id="categoryName" class="field" placeholder="Category name">
-    <div class="seg" id="categoryTypeSeg">${option('expense','Expense','expense')}${option('income','Income','expense')}</div>
+    <div class="seg" id="categoryTypeSeg">${option('expense', 'Expense', 'expense')}${option('income', 'Income', 'expense')}</div>
     <div class="chips" id="iconPicker">${PICKABLE_ICONS.map(n => `<button class="chip ${n === newIcon ? 'on' : ''}" data-value="${n}" aria-label="${n}">${icon(n, 18)}</button>`).join('')}</div>
     <button id="saveCategory" class="primary">Add category</button>`, () => {
-    $('currencySelect').onchange = e => { state.settings.currency = e.target.value; save(); renderAll(); };
+    const drawCurrencyButton = () => $('currencyDropdown').innerHTML = dropdownLabel('cash', `${state.settings.currency} · ${CURRENCY_NAMES[state.settings.currency]}`);
+    const drawCategoryButton = () => $('categoryDropdown').innerHTML = dropdownLabel('tag', 'Manage categories', state.categories.length + ' total');
+    drawCurrencyButton(); drawCategoryButton();
+    $('currencyDropdown').onclick = () => openDropdown($('currencyDropdown'), {
+      options:CURRENCIES.map(code => ({ id:code, label:`${code} · ${CURRENCY_NAMES[code]}`, icon:'cash' })), selected:[state.settings.currency],
+      onChange: ([code]) => { state.settings.currency = code; save(); renderAll(); drawCurrencyButton(); } });
+    $('categoryDropdown').onclick = () => openDropdown($('categoryDropdown'), {                  // lists default + custom categories, each with a × to remove it
+      options:categoryOptions(), onRemove: id => { state.categories = state.categories.filter(c => c.id !== id); save(); renderAll(); drawCategoryButton(); } });
     bindChoice($('themeSeg'), 'button', v => { state.settings.theme = v; save(); document.documentElement.dataset.theme = v; });   // theme only needs a class swap, no redraw
+    bindChoice($('glassSeg'), 'button', v => { state.settings.glass = v; save(); document.documentElement.classList.toggle('glass-light', v === 'light'); });
     bindChoice($('decimalSeg'), 'button', v => { state.settings.decimals = +v; save(); renderAll(); });
     bindChoice($('categoryTypeSeg'), 'button', v => newType = v); bindChoice($('iconPicker'), '.chip', v => newIcon = v);
-    document.querySelectorAll('[data-remove-category]').forEach(b => b.onclick = () => {
-      state.categories = state.categories.filter(c => c.id !== b.dataset.removeCategory); save(); renderAll(); openMenuSheet(); });
     $('saveCategory').onclick = () => { const name = $('categoryName').value.trim(); if (!name) return;
-      state.categories.push({ id:newId(), name, icon:newIcon, type:newType }); save(); renderAll(); openMenuSheet(); };
+      state.categories.push({ id:newId(), name, icon:newIcon, type:newType }); ensureCategoryColors(); save(); renderAll(); openMenuSheet(); };
   });
 }
 
@@ -472,10 +528,10 @@ const compactNumber = new Intl.NumberFormat(undefined, { notation:'compact', max
 const summary = { mode:'trend', year:new Date().getFullYear(), trendCategory:null, compareCategories:[], compareMonths:[] };   // what the user has chosen
 
 const expenseCategories = () => state.categories.filter(c => c.type === 'expense');
-/** Expenses of one category in one month (monthIndex 0-11) of the chosen year. */
+/** Money in one category (expense or income) in one month (monthIndex 0-11) of the chosen year. */
 const monthlyExpense = (categoryId, monthIndex) => {
   const prefix = summary.year + '-' + String(monthIndex + 1).padStart(2, '0');
-  return state.logs.filter(l => l.type === 'expense' && l.categoryId === categoryId && l.date.startsWith(prefix)).reduce((sum, l) => sum + l.amount, 0);
+  return state.logs.filter(l => l.categoryId === categoryId && l.date.startsWith(prefix)).reduce((sum, l) => sum + l.amount, 0);
 };
 const yearlyExpense = categoryId => Array.from({ length:12 }, (_, month) => monthlyExpense(categoryId, month));
 /** Rounds a maximum up to a tidy axis value (1, 2, 5 × 10ⁿ). */
@@ -483,9 +539,10 @@ const niceMax = value => { const power = Math.pow(10, Math.floor(Math.log10(valu
 
 /** Sensible starting choices: the biggest spending categories, and this month against last month. */
 function chooseSummaryDefaults() {
+  const allIds = state.categories.map(c => c.id);                                  // every category, default and custom, can be summarised
   const ranked = expenseCategories().map(c => ({ id:c.id, total:yearlyExpense(c.id).reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total).map(c => c.id);
-  if (!ranked.includes(summary.trendCategory)) summary.trendCategory = ranked[0] || null;
-  summary.compareCategories = summary.compareCategories.filter(id => ranked.includes(id));
+  if (!allIds.includes(summary.trendCategory)) summary.trendCategory = ranked[0] || null;
+  summary.compareCategories = summary.compareCategories.filter(id => allIds.includes(id));
   if (!summary.compareCategories.length) summary.compareCategories = ranked.slice(0, 3);
   if (!summary.compareMonths.length) { const month = new Date().getMonth(); summary.compareMonths = month > 0 ? [month - 1, month] : [0]; }
 }
@@ -499,7 +556,7 @@ function openSummary() {
     <div class="summaryBody" id="summaryBody"></div>`;
   syncModeSwitch();
   bindChoice($('summaryModeSeg'), 'button', mode => { if (mode === summary.mode) return; const direction = mode === 'compare' ? 1 : -1; summary.mode = mode; slideSummaryBody(direction); });
-  $('closeSummary').onclick = () => panel.classList.remove('open');
+  $('closeSummary').onclick = () => { closeDropdown(); panel.classList.remove('open'); };
   drawSummaryBody();
   [...panel.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));       // staggered entrance
   requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('open')));
@@ -524,20 +581,22 @@ function drawSummaryBody() {
   $('summaryBody').innerHTML = `
     <div class="yearRow"><button id="yearPrev" aria-label="Previous year">‹</button><b id="yearLabel">${summary.year}</b><button id="yearNext" aria-label="Next year">›</button></div>
     <div class="muted small">${compare ? 'Categories to compare' : 'Category'}</div>
-    <div class="chips">${expenseCategories().map(c => `<button class="chip ${isChosen(c.id) ? 'on' : ''}" data-cat="${c.id}">${icon(c.icon, 16)}${escapeHtml(c.name)}</button>`).join('')}</div>
+    <button class="glass dropdownButton" id="summaryCategoryButton"></button>
     ${compare ? `<div class="muted small">Months to compare</div><div class="monthGrid">${MONTH_SHORT.map((m, i) =>
       `<button class="chip ${summary.compareMonths.includes(i) ? 'on' : ''}" data-month="${i}"><i class="monthDot" style="background:${MONTH_COLORS[i]}"></i>${m}</button>`).join('')}</div>` : ''}
     <div class="glass chartCard"><div class="chartReadout muted" id="chartReadout"></div><div class="chartScroll"><div id="summaryChart" class="chart"></div></div></div>`;
   const body = $('summaryBody');
   const changeYear = delta => { summary.year += delta; $('yearLabel').textContent = summary.year; playAnimation($('yearLabel'), [{ opacity:0, transform:`translateY(${delta * 10}px)` }, { opacity:1, transform:'none' }], { duration:260, easing:'cubic-bezier(.2,.8,.2,1)' }); drawChart(); };
   $('yearPrev').onclick = () => changeYear(-1); $('yearNext').onclick = () => changeYear(1);
-  body.querySelectorAll('[data-cat]').forEach(chip => chip.onclick = () => {
-    const id = chip.dataset.cat;
-    if (!compare) summary.trendCategory = id;                                                  // trend: exactly one category
-    else if (!summary.compareCategories.includes(id)) summary.compareCategories.push(id);      // compare: toggle, but keep at least one
-    else if (summary.compareCategories.length > 1) summary.compareCategories = summary.compareCategories.filter(x => x !== id);
-    body.querySelectorAll('[data-cat]').forEach(c => c.classList.toggle('on', isChosen(c.dataset.cat))); drawChart();
-  });
+  const drawCategoryButton = () => {                                                         // shows what is currently chosen
+    const names = summary.compareCategories.map(id => (state.categories.find(c => c.id === id) || {}).name).filter(Boolean), single = state.categories.find(c => c.id === summary.trendCategory);
+    $('summaryCategoryButton').innerHTML = !compare ? dropdownLabel(single ? single.icon : 'tag', single ? single.name : 'Choose a category')
+      : dropdownLabel('tag', names.length === state.categories.length ? `All categories (${names.length})` : names.length <= 2 ? names.join(', ') : `${names[0]}, ${names[1]} +${names.length - 2}`);
+  };
+  drawCategoryButton();
+  $('summaryCategoryButton').onclick = () => openDropdown($('summaryCategoryButton'), {      // every default and custom category, grouped Expense / Income
+    options:categoryOptions(), selected: compare ? summary.compareCategories : [summary.trendCategory], multiple:compare, allToggle:compare,
+    onChange: ids => { if (compare) summary.compareCategories = ids; else summary.trendCategory = ids[0]; drawCategoryButton(); drawChart(); } });
   body.querySelectorAll('[data-month]').forEach(chip => chip.onclick = () => {
     const month = +chip.dataset.month;
     if (!summary.compareMonths.includes(month)) summary.compareMonths.push(month);
@@ -563,7 +622,7 @@ const axisAndGrid = (W, L, R, T, plotH, max) => [0, 1, 2, 3, 4].map(k => {
 function trendChart() {
   const category = state.categories.find(c => c.id === summary.trendCategory); if (!category) return emptyChart('Add an expense category to see its trend.');
   const values = yearlyExpense(category.id), peak = Math.max(...values), total = values.reduce((a, b) => a + b, 0);
-  if (!(peak > 0)) return emptyChart(`No ${escapeHtml(category.name)} spending in ${summary.year}.`);
+  if (!(peak > 0)) return emptyChart(`No ${escapeHtml(category.name)} activity in ${summary.year}.`);
   const W = 340, H = 230, L = 44, R = 12, T = 14, B = 26, plotW = W - L - R, plotH = H - T - B, max = niceMax(peak);
   const x = i => L + plotW * i / 11, y = v => T + plotH * (1 - v / max);
   const line = values.map((v, i) => i === 0 ? `M ${x(0)} ${y(v)}` : `C ${(x(i - 1) + x(i)) / 2} ${y(values[i - 1])}, ${(x(i - 1) + x(i)) / 2} ${y(v)}, ${x(i)} ${y(v)}`).join(' ');
@@ -583,7 +642,7 @@ function trendChart() {
 function compareChart() {
   const categories = summary.compareCategories.map(id => state.categories.find(c => c.id === id)).filter(Boolean), months = [...summary.compareMonths].sort((a, b) => a - b);
   const data = categories.map(c => months.map(m => monthlyExpense(c.id, m))), peak = Math.max(0, ...data.flat());
-  if (!(peak > 0)) return emptyChart('No spending in the chosen categories and months.');
+  if (!(peak > 0)) return emptyChart('Nothing logged for the chosen categories and months.');
   const groupW = Math.max(56, months.length * 22 + 22), L = 44, R = 12, T = 18, B = 34, H = 240, W = L + R + groupW * categories.length, plotH = H - T - B, max = niceMax(peak);
   const y = v => T + plotH * (1 - v / max), barW = Math.min(28, (groupW - 18) / months.length), gap = 4, usedW = months.length * barW + (months.length - 1) * gap, showValues = categories.length * months.length <= 9;
   const groups = categories.map((c, ci) => {
@@ -627,11 +686,9 @@ function updateFab(index) {
   fab.classList.remove('flip'); void fab.offsetWidth; fab.classList.add('flip');
 }
 // ---- Tab movement: the capsule and the glows are driven from the page position, so they always stay in step ----
-const glowElements = [...document.querySelectorAll('.glow')];
 let scrollUpdateQueued = false, navigationTarget = null, tabAnimationFrame = 0;   // navigationTarget: the tab a tap on the tab bar is travelling to
 function moveIndicator(progress) {                                              // progress: 0 → 2 across the three tabs
   $('tabIndicator').style.transform = `translate3d(${progress * 100}%,0,0)`;
-  glowElements.forEach((g, i) => g.style.transform = `translate3d(${-progress * (40 + i * 20)}px,0,0)`);
 }
 $('pages').addEventListener('touchstart', () => {                               // a finger on the pages cancels any tap-animation
   cancelAnimationFrame(tabAnimationFrame); $('pages').style.scrollSnapType = ''; navigationTarget = null; }, { passive:true });
